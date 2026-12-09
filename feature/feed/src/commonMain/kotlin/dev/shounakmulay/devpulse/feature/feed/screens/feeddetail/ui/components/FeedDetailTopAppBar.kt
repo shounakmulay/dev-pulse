@@ -19,6 +19,7 @@ import dev.shounakmulay.devpulse.core.ui.button.DPBackNavigationIconButton
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsMenu
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsMenuItem
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsState
+import dev.shounakmulay.devpulse.feature.feed.model.UIFeed
 import dev.shounakmulay.devpulse.feature.feed.screens.feeddetail.ui.FeedDetailScreenState
 import devpulse.core.resources.generated.resources.more_options
 import devpulse.core.resources.generated.resources.pin_feed
@@ -30,14 +31,16 @@ import org.jetbrains.compose.resources.stringResource
 internal fun FeedDetailScreenState.FeedDetailTopAppBar(
     scrollBehavior: TopAppBarScrollBehavior,
     navigator: Navigator,
+    searchEnabled: Boolean,
     searchText: String,
     onSearchTextChange: (String) -> Unit,
     onPinToggled: () -> Unit,
-    onShowOptions: () -> Unit,
+    onShowOptions: (UIFeed) -> Unit,
     onDismissOptions: () -> Unit,
-    onMenuItemSelected: (FeedOptionsMenuItem) -> Unit
+    onMenuItemSelected: (FeedOptionsMenuItem) -> Unit,
 ) {
     DPSearchTopAppBar(
+        enabled = uiFeed != null && searchEnabled,
         navigationIcon = {
             DPBackNavigationIconButton {
                 navigator.navigateBack()
@@ -46,32 +49,33 @@ internal fun FeedDetailScreenState.FeedDetailTopAppBar(
         scrollBehavior = scrollBehavior,
         appBarColors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         actions = {
+            val feed = uiFeed ?: return@DPSearchTopAppBar
             DPIconButton(
                 modifier = Modifier.rotate(45f),
-                icon = if (uiFeed?.pinned == true) DPIcons.Pin else DPIcons.PinOutlined,
+                icon = if (feed.pinned) DPIcons.Pin else DPIcons.PinOutlined,
                 contentDescription = stringResource(stringRes.pin_feed),
                 variant = DPIconButtonVariant.Tertiary,
-                onClick = onPinToggled
+                onClick = onPinToggled,
             )
             Box {
                 DPIconButton(
                     icon = DPIcons.MoreOptionsVert,
                     contentDescription = stringResource(stringRes.more_options),
                     variant = DPIconButtonVariant.Tertiary,
-                    onClick = onShowOptions
+                    onClick = { onShowOptions(feed) },
                 )
                 (feedOptions as? FeedOptionsState.Open)?.target?.let {
                     FeedOptionsMenu(
                         expanded = true,
                         onDismissRequest = onDismissOptions,
                         menuItems = it.items,
-                        onMenuItemSelected = onMenuItemSelected
+                        onMenuItemSelected = onMenuItemSelected,
                     )
                 }
             }
         },
         textValue = searchText,
         onTextValueChange = onSearchTextChange,
-        placeholder = stringResource(stringRes.post_search)
+        placeholder = stringResource(stringRes.post_search),
     )
 }

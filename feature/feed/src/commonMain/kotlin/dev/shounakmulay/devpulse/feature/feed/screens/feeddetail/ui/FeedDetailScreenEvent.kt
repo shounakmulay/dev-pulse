@@ -10,7 +10,6 @@ sealed interface FeedDetailScreenEvent : ScreenEvent {
 
     data class SetPostRead(val postId: UUID, val isRead: Boolean) : FeedDetailScreenEvent
 
-    data object Retry : FeedDetailScreenEvent
     data object OnPinToggled : FeedDetailScreenEvent
     data class OnPostBookmarkChanged(
         val postId: UUID,
