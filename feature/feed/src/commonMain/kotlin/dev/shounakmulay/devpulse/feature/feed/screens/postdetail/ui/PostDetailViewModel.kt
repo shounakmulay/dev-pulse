@@ -88,7 +88,7 @@ class PostDetailViewModel(
             reduce {
                 shouldMarkRead = state.post != null && state.autoReadPending &&
                     state.selectedSection == section &&
-                    (state.selectedBody as? ReaderBody.Readable)?.hasReadableText == true
+                    state.selectedBody is ReaderBody.Readable
                 if (shouldMarkRead) {
                     state.copy(autoReadPending = false)
                 } else {

@@ -52,7 +52,7 @@ import dev.shounakmulay.devpulse.core.ui.sharing.rememberSharingService
 import dev.shounakmulay.devpulse.core.ui.transition.sharedBounds
 import dev.shounakmulay.devpulse.feature.feed.components.postRead.PostReadMenu
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeedPost
-import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.components.markdown.DPMarkdownContent
+import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.components.markdown.DPMarkdown
 import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.PostDetailScreenState
 import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.PostDetailScreenSection
 import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.ReaderBody
@@ -97,16 +97,14 @@ internal fun PostDetailContent(
     val section = state.selectedSection
     when (val body = state.selectedBody) {
         is ReaderBody.Readable -> key(section, body) {
-            var readableTextVisible by remember { mutableStateOf(false) }
-            LaunchedEffect(readableTextVisible, state.post?.id, state.autoReadPending) {
-                if (readableTextVisible && state.post != null && state.autoReadPending) onContentAvailable(section)
+            LaunchedEffect(state.post?.id, state.autoReadPending) {
+                if (state.post != null && state.autoReadPending) onContentAvailable(section)
             }
-            DPMarkdownContent(
-                state = body.markdown,
+            DPMarkdown(
+                markdown = body.markdown,
                 header = header,
                 listState = listState,
                 onImageClick = onImageClick,
-                onReadableTextVisible = { readableTextVisible = true },
             )
         }
 

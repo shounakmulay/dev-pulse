@@ -13,34 +13,32 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class ReaderBodyTest {
     @Test
     fun `Given RSS is ready and extraction is loading When switching tabs Then only the selected result is shown`() = runTest {
         val state = PostDetailScreenState(rssBody = body("Publisher summary"))
 
-        assertEquals("Publisher summary", assertIs<ReaderBody.Readable>(state.selectedBody).markdown.content)
+        assertEquals("Publisher summary", assertIs<ReaderBody.Readable>(state.selectedBody).markdown)
         val extracted = state.copy(selectedSection = PostDetailScreenSection.EXTRACTED)
         assertEquals(ReaderBody.Loading, extracted.selectedBody)
         val failed = extracted.copy(extractedBody = Result.failure<RssFeedPostContent?>(IllegalStateException()).toReaderBody())
         assertEquals(ReaderBody.Failed, failed.selectedBody)
-        assertEquals("Publisher summary", assertIs<ReaderBody.Readable>(failed.copy(selectedSection = PostDetailScreenSection.RSS).selectedBody).markdown.content)
+        assertEquals("Publisher summary", assertIs<ReaderBody.Readable>(failed.copy(selectedSection = PostDetailScreenSection.RSS).selectedBody).markdown)
     }
 
     @Test
     fun `Given extracted content is ready and RSS is loading When switching back Then RSS keeps its own outcome`() = runTest {
         val extracted = PostDetailScreenState(selectedSection = PostDetailScreenSection.EXTRACTED, extractedBody = body("Extracted body"))
 
-        assertEquals("Extracted body", assertIs<ReaderBody.Readable>(extracted.selectedBody).markdown.content)
+        assertEquals("Extracted body", assertIs<ReaderBody.Readable>(extracted.selectedBody).markdown)
         val rss = extracted.copy(selectedSection = PostDetailScreenSection.RSS)
         assertEquals(ReaderBody.Loading, rss.selectedBody)
         val failed = rss.copy(rssBody = Result.failure<RssFeedPostContent?>(IllegalStateException()).toReaderBody())
         assertEquals(ReaderBody.Failed, failed.selectedBody)
-        assertEquals("Extracted body", assertIs<ReaderBody.Readable>(failed.copy(selectedSection = PostDetailScreenSection.EXTRACTED).selectedBody).markdown.content)
+        assertEquals("Extracted body", assertIs<ReaderBody.Readable>(failed.copy(selectedSection = PostDetailScreenSection.EXTRACTED).selectedBody).markdown)
     }
 
     @Test
@@ -55,13 +53,10 @@ class ReaderBodyTest {
     }
 
     @Test
-    fun `Given blank or nontext Markdown When parsing bodies Then only visible text qualifies for automatic read`() = runTest {
+    fun `Given missing or blank Markdown When resolving the body Then it is missing`() {
         assertEquals(ReaderBody.Missing, Result.success<RssFeedPostContent?>(null).toReaderBody())
         assertEquals(ReaderBody.Missing, body("  \n "))
-        assertEquals(ReaderBody.Missing, body("---\n\n[reference]: https://example.com"))
-        assertFalse(assertIs<ReaderBody.Readable>(body("![Alt text](https://example.com/image.png)")).hasReadableText)
-        assertTrue(assertIs<ReaderBody.Readable>(body("# A publisher summary")).hasReadableText)
-        assertTrue(assertIs<ReaderBody.Readable>(body("[A readable label](https://example.com/article)")).hasReadableText)
+        assertEquals(ReaderBody.Readable("# A publisher summary"), body("# A publisher summary"))
     }
 
     @Test
@@ -69,7 +64,7 @@ class ReaderBodyTest {
         assertFailsWith<CancellationException> { Result.failure<RssFeedPostContent?>(CancellationException()).toReaderBody() }
     }
 
-    private suspend fun body(markdown: String): ReaderBody = Result.success(
+    private fun body(markdown: String): ReaderBody = Result.success(
         RssFeedPostContent(postId = UUID("post"), type = RssFeedPostContentType.RSS_MARKDOWN, content = markdown),
     ).toReaderBody()
 }

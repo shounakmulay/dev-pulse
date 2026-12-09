@@ -24,8 +24,7 @@ fun SplitMarkdownParagraph(
     modifier: Modifier = Modifier,
     style: TextStyle = LocalMarkdownTypography.current.paragraph,
     annotatorSettings: AnnotatorSettings = annotatorSettings(),
-    readableTextModifier: Modifier = Modifier,
-    onImageClick: (link: String) -> Unit,
+    onImageClick: (link: String) -> Unit
 ) {
     // Group top-level children into runs: consecutive non-image nodes batched together,
     // image nodes isolated on their own. Preserves order.
@@ -49,8 +48,7 @@ fun SplitMarkdownParagraph(
 
     // Single segment, no images: skip the split path entirely, behave exactly like default.
     if (segments.size == 1 && segments[0] is Segment.TextRun) {
-        val textModifier = if (node.hasReadableText(content)) modifier.then(readableTextModifier) else modifier
-        MarkdownParagraph(content = content, node = node, modifier = textModifier, style = style, annotatorSettings = annotatorSettings)
+        MarkdownParagraph(content, node, modifier, style, annotatorSettings)
         return
     }
 
@@ -71,7 +69,6 @@ fun SplitMarkdownParagraph(
                     if (styledText.text.isNotBlank()) {
                         MarkdownText(
                             content = styledText,
-                            modifier = if (segment.nodes.any { it.hasReadableText(content) }) readableTextModifier else Modifier,
                             node = node,
                             style = style,
                             sourceContent = content,
@@ -84,10 +81,11 @@ fun SplitMarkdownParagraph(
                         content = content,
                         node = segment.node,
                         modifier = Modifier.align(Alignment.CenterHorizontally),
-                        onImageClick = onImageClick,
+                        onImageClick = onImageClick
                     )
                 }
             }
         }
     }
 }
+
