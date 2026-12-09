@@ -107,6 +107,10 @@ fun FeedListScreen(
             onTogglePinned = { feed, pinned ->
                 viewModel.onEvent(FeedListScreenEvent.TogglePinned(id = feed.id, pinned = pinned))
             },
+            onClearSearch = {
+                lazyGridState.requestScrollToItem(0)
+                viewModel.onEvent(FeedListScreenEvent.OnSearchQueryChanged(""))
+            },
             onFeedItemClick = {
                 navigator.navigate(Screen.Tabs.Feed.FeedDetail(it.id))
             },
