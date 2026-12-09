@@ -10,11 +10,14 @@ import dev.shounakmulay.devpulse.core.domain.models.post.RssPostSort
 import dev.shounakmulay.devpulse.core.domain.settings.feed.ObserveFeedPostListItemVariantUseCase
 import dev.shounakmulay.devpulse.core.ui.event.EventHandler
 import dev.shounakmulay.devpulse.core.ui.viewmodel.MviViewModel
-import dev.shounakmulay.devpulse.feature.feed.components.articlelist.articleListQueries
+import dev.shounakmulay.devpulse.feature.feed.components.articlelist.debouncedArticleSearch
 import dev.shounakmulay.devpulse.feature.feed.interactor.post.PostInteractor
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 
@@ -41,11 +44,17 @@ class PostListViewModel(
             .launchIn(viewModelScope)
     }
 
-    internal val posts = postInteractor.getArticlePages(
-        queries = articleListQueries(
-            sortAndFilters = postSortAndFiltersFlow,
-            searchText = state.map { it.searchQuery },
-        ),
+    internal val articleSearch = state.map { it.searchQuery }
+        .debouncedArticleSearch()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
+    val posts = postInteractor.getPostsWithFilterAndSort(
+        filerAndSortFlow = combine(postSortAndFiltersFlow, articleSearch) { (sort, filters), search ->
+            sort to buildList {
+                addAll(filters.filterNot { it is RssPostFilter.SearchText })
+                search?.let { add(RssPostFilter.SearchText(it)) }
+            }
+        },
     ).cachedIn(viewModelScope)
 
     private fun setPostRead(postId: UUID, isRead: Boolean) {

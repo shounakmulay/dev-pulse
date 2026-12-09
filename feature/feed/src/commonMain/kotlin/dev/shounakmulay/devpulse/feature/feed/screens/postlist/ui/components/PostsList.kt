@@ -25,7 +25,6 @@ import dev.shounakmulay.devpulse.feature.feed.components.articlelist.ArticleList
 import dev.shounakmulay.devpulse.feature.feed.components.articlelist.ArticleListFeedback
 import dev.shounakmulay.devpulse.feature.feed.components.articlelist.ArticleListReadFailure
 import dev.shounakmulay.devpulse.feature.feed.components.articlelist.ArticleListRetryRow
-import dev.shounakmulay.devpulse.feature.feed.components.articlelist.ArticlePageItem
 import dev.shounakmulay.devpulse.feature.feed.components.postFilterSort.PostSortAndFilterViewModel
 import dev.shounakmulay.devpulse.feature.feed.components.postFilterSort.PostSortAndFilters
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeedPost
@@ -36,7 +35,7 @@ internal fun PostsList(
     modifier: Modifier = Modifier,
     lazyGridState: LazyGridState,
     postSortAndFilterViewModel: PostSortAndFilterViewModel,
-    posts: LazyPagingItems<ArticlePageItem<UIFeedPost>>,
+    posts: LazyPagingItems<UIFeedPost>,
     feedback: ArticleListFeedback,
     postListItemVariant: FeedsPostListItemVariant,
     onReadChanged: (UUID, Boolean) -> Unit,
@@ -95,14 +94,9 @@ internal fun PostsList(
 
                 else -> items(
                     count = posts.itemCount,
-                    key = posts.itemKey { item ->
-                        when (item) {
-                            is ArticlePageItem.Article -> item.value.id.value
-                            is ArticlePageItem.Empty -> "article-list-empty-marker"
-                        }
-                    },
+                    key = posts.itemKey { it.id.value },
                 ) { index ->
-                    val post = (posts[index] as? ArticlePageItem.Article)?.value
+                    val post = posts[index]
                     if (post != null) {
                         FeedPostListItem(
                             modifier = Modifier.padding(horizontal = spacing.sm).animateItem(),
