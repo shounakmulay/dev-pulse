@@ -96,7 +96,7 @@ class PostInteractor(
         }
     }
 
-    internal fun observeRecentArticles(): Flow<Result<ImmutableList<UIFeedPost>>> = getRecentFeedItemsUseCase.observe().map { result ->
+    internal fun observeRecentArticles(): Flow<Result<ImmutableList<UIFeedPost>>> = getRecentFeedItemsUseCase().map { result ->
         result.map { articles -> articles.map { toUIFeedPost(it) }.toImmutableList() }
     }.flowOn(dispatcherProvider.defaultDispatcher)
 

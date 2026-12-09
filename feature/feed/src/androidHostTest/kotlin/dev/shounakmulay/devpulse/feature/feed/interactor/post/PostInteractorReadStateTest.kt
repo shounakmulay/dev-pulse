@@ -423,7 +423,6 @@ class PostInteractorReadStateTest {
             feedInteractor = FeedInteractor(
                 extractInitialsUseCase = ExtractInitialsUseCase(),
                 getPinnedAndRecentFeedsUseCase = GetPinnedAndRecentFeedsUseCase(UnusedFeeds, dispatchers),
-                getRecentFeedItemsUseCase = recentPosts,
                 dateTimeStringConverter = dates,
                 dispatcherProvider = dispatchers,
             ),

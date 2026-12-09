@@ -6,7 +6,6 @@ import dev.shounakmulay.devpulse.core.common.coroutines.DispatcherProvider
 import dev.shounakmulay.devpulse.core.common.extensions.ifNullOrBlank
 import dev.shounakmulay.devpulse.core.domain.feed.feed.ExtractInitialsUseCase
 import dev.shounakmulay.devpulse.core.domain.feed.feed.GetPinnedAndRecentFeedsUseCase
-import dev.shounakmulay.devpulse.core.domain.feed.feed.GetRecentFeedItemsUseCase
 import dev.shounakmulay.devpulse.core.domain.models.common.UUID
 import dev.shounakmulay.devpulse.core.domain.models.feed.FeedUserState
 import dev.shounakmulay.devpulse.core.domain.models.feed.RssFeedIdentity
@@ -26,11 +25,10 @@ import kotlin.jvm.JvmName
 class FeedInteractor(
     private val extractInitialsUseCase: ExtractInitialsUseCase,
     private val getPinnedAndRecentFeedsUseCase: GetPinnedAndRecentFeedsUseCase,
-    private val getRecentFeedItemsUseCase: GetRecentFeedItemsUseCase,
     private val dateTimeStringConverter: DateTimeStringConverter,
     private val dispatcherProvider: DispatcherProvider,
 ) {
-    internal fun observePinnedAndRecentFeeds(): Flow<Result<ImmutableList<UIFeed>>> = getPinnedAndRecentFeedsUseCase.observe().map { result ->
+    internal fun observePinnedAndRecentFeeds(): Flow<Result<ImmutableList<UIFeed>>> = getPinnedAndRecentFeedsUseCase().map { result ->
         result.map { feeds -> feeds.map(::toUIFeed).toImmutableList() }
     }.flowOn(dispatcherProvider.defaultDispatcher)
 
