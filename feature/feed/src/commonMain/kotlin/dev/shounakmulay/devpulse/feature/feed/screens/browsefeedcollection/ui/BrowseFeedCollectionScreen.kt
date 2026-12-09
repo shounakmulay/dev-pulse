@@ -12,24 +12,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.paging.compose.collectAsLazyPagingItems
-import dev.shounakmulay.devpulse.core.designsystem.components.DPLinearProgressIndicator
+import dev.shounakmulay.devpulse.core.designsystem.components.DPContentFeedback
 import dev.shounakmulay.devpulse.core.designsystem.components.DPSearchTopAppBar
 import dev.shounakmulay.devpulse.core.designsystem.components.DPSectionDivider
 import dev.shounakmulay.devpulse.core.designsystem.components.DPTextView
 import dev.shounakmulay.devpulse.core.designsystem.components.DPTextViewVariant
+import dev.shounakmulay.devpulse.core.designsystem.icon.DPIcons
 import dev.shounakmulay.devpulse.core.designsystem.theme.LocalDPSpacing
+import dev.shounakmulay.devpulse.core.domain.models.feed.FeedDiscoveryQuery
 import dev.shounakmulay.devpulse.core.navigation.Navigator
-import dev.shounakmulay.devpulse.core.navigation.Screen
 import dev.shounakmulay.devpulse.core.resources.stringRes
 import dev.shounakmulay.devpulse.core.ui.button.DPBackNavigationIconButton
 import dev.shounakmulay.devpulse.core.ui.feedback.LocalSnackbarController
 import dev.shounakmulay.devpulse.core.ui.text.resolve
+import dev.shounakmulay.devpulse.feature.feed.components.discovery.DISCOVERY_SEARCH_MIN_LENGTH
 import dev.shounakmulay.devpulse.feature.feed.components.discovery.DiscoveryFeedDetailsBottomSheet
 import dev.shounakmulay.devpulse.feature.feed.components.discovery.DiscoveryFeedPagingList
 import dev.shounakmulay.devpulse.feature.feed.components.discovery.DiscoveryMessage
-import devpulse.core.resources.generated.resources.discovery_collection_empty
+import dev.shounakmulay.devpulse.feature.feed.components.discovery.DiscoveryReadFailure
+import dev.shounakmulay.devpulse.feature.feed.components.discovery.DiscoveryReadRetryRow
+import dev.shounakmulay.devpulse.feature.feed.components.discovery.discoveryPagingFeedback
+import devpulse.core.resources.generated.resources.discovery_collection_load_failed
 import devpulse.core.resources.generated.resources.discovery_collection_removed
-import devpulse.core.resources.generated.resources.discovery_no_results
 import devpulse.core.resources.generated.resources.discovery_search_collection
 import devpulse.core.resources.generated.resources.post_search_minimum_length
 import org.jetbrains.compose.resources.stringResource
@@ -40,7 +44,7 @@ import dev.shounakmulay.devpulse.core.ui.screen.Screen as MviScreen
 fun BrowseFeedCollectionScreen(
     viewModel: BrowseFeedCollectionViewModel,
     navigator: Navigator,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val feeds = viewModel.feeds.collectAsLazyPagingItems()
     val listState = rememberLazyListState()
@@ -57,8 +61,8 @@ fun BrowseFeedCollectionScreen(
                 onTextValueChange = {
                     viewModel.onEvent(
                         BrowseFeedCollectionScreenEvent.OnSearchQueryChanged(
-                            it
-                        )
+                            it,
+                        ),
                     )
                 },
                 navigationIcon = { modifier ->
@@ -75,31 +79,47 @@ fun BrowseFeedCollectionScreen(
     ) { state ->
         Column(Modifier.fillMaxSize()) {
             when (val content = state.content) {
-                BrowseFeedCollectionContent.Loading -> DPLinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                BrowseFeedCollectionContent.Missing -> DiscoveryMessage(stringResource(stringRes.discovery_collection_removed))
+                BrowseFeedCollectionContent.Loading -> Unit
+
+                BrowseFeedCollectionContent.Missing -> DPContentFeedback(
+                    modifier = Modifier.fillMaxSize(),
+                    icon = DPIcons.RssFeed,
+                    title = stringResource(stringRes.discovery_collection_removed),
+                )
+
+                BrowseFeedCollectionContent.Failed -> DiscoveryReadFailure(
+                    modifier = Modifier.fillMaxSize(),
+                    title = stringResource(stringRes.discovery_collection_load_failed),
+                    onRetry = { viewModel.onEvent(BrowseFeedCollectionScreenEvent.RetryCollectionRead) },
+                )
+
                 is BrowseFeedCollectionContent.Ready -> {
+                    if (content.readFailed) {
+                        DiscoveryReadRetryRow(
+                            message = stringResource(stringRes.discovery_collection_load_failed),
+                            onRetry = { viewModel.onEvent(BrowseFeedCollectionScreenEvent.RetryCollectionRead) },
+                        )
+                    }
                     val collection = content.collection
-                    val searching = state.searchQuery.trim().length >= 3
+                    val showSearchHint = state.searchQuery.trim().length in 1 until DISCOVERY_SEARCH_MIN_LENGTH
                     DiscoveryFeedPagingList(
                         feeds = feeds,
                         listState = listState,
                         pendingImportIds = state.pendingImportIds,
-                        emptyText = stringResource(
-                            if (searching) stringRes.discovery_no_results
-                            else stringRes.discovery_collection_empty
-                        ),
+                        feedback = discoveryPagingFeedback(feeds.itemSnapshotList.items.firstOrNull(), feeds.loadState.source),
+                        onClearSearch = { viewModel.onEvent(BrowseFeedCollectionScreenEvent.OnSearchQueryChanged("")) },
                         onAddFeed = {
                             viewModel.onEvent(BrowseFeedCollectionScreenEvent.OnAddFeed(it))
                         },
                         onFeedClick = {
                             viewModel.onEvent(
                                 BrowseFeedCollectionScreenEvent.OnFeedClick(
-                                    it
-                                )
+                                    it,
+                                ),
                             )
                         },
-                        header = {
-                            if (!searching) {
+                        header = { displayedQuery ->
+                            if (displayedQuery !is FeedDiscoveryQuery.Search) {
                                 stickyHeader {
                                     DPSectionDivider {
                                         DPTextView(
@@ -115,10 +135,10 @@ fun BrowseFeedCollectionScreen(
                                 item(collection.id.value) {
                                     collection.description?.takeIf(String::isNotBlank)
                                         ?.let { DiscoveryMessage(it) }
-                                    if (state.searchQuery.isNotBlank()) {
-                                        DiscoveryMessage(stringResource(stringRes.post_search_minimum_length))
-                                    }
                                 }
+                            }
+                            if (showSearchHint) {
+                                item { DiscoveryMessage(stringResource(stringRes.post_search_minimum_length)) }
                             }
                         },
                     )
