@@ -113,7 +113,7 @@ fun BrowseFeedsScreen(
                 onAddFeed = { viewModel.onEvent(BrowseFeedsScreenEvent.OnAddFeed(it)) },
                 onFeedClick = { viewModel.onEvent(BrowseFeedsScreenEvent.OnFeedClick(it)) },
             )
-        } else if (state.collectionShelves.isEmpty()) {
+        } else if (state.collectionShelves.none { it.feeds.isNotEmpty() }) {
             when (state.catalogStatus) {
                 DiscoveryCatalogStatus.Pending -> Unit
 
