@@ -50,7 +50,7 @@ def select_modules(registry, paths, all_scopes):
         if matches:
             selected.update(matches)
         elif not (path.startswith(('docs/', '.agents/', '.codex/'))
-                  or path in ('AGENTS.md', 'README.md', 'CONTEXT.md')):
+                  or path in ('AGENTS.md', 'README.md', 'CONTEXT.md', 'CONTEXT-MAP.md')):
             selected.update(modules)
     while True:
         consumers = {m for m, v in modules.items() if selected.intersection(v['dependencies'])}

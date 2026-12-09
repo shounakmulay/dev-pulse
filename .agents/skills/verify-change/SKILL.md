@@ -5,11 +5,11 @@ description: Use when verifying DevPulse changes, choosing scoped Gradle checks,
 
 # Verify a DevPulse change
 
-Read applicable AGENTS.md instructions, CONTEXT.md, changed code, callers and behavioral tests. Preserve existing worktree changes. The root schema baseline policy takes precedence over historical migration examples.
+Read applicable AGENTS.md instructions, [the DevPulse glossary](../../../docs/agents/CONTEXT.md), changed code, callers and behavioral tests. Preserve existing worktree changes. The root schema baseline policy takes precedence over historical migration examples.
 
 ## Plan
 
-State the observable behavior, owner, edge cases and acceptance checks. Distinguish intended domain behavior in CONTEXT.md from implemented behavior. Use Modules.kt constants for dependencies and buildSrc convention plugins. Inspect current source before copying a template.
+State the observable behavior, owner, edge cases and acceptance checks. Distinguish intended domain behavior in [the DevPulse glossary](../../../docs/agents/CONTEXT.md) from implemented behavior. Use Modules.kt constants for dependencies and buildSrc convention plugins. Inspect current source before copying a template.
 
 Run from any directory:
 

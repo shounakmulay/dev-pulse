@@ -554,7 +554,7 @@
     "coroutine_test": "core/common/src/commonTest/kotlin/dev/shounakmulay/devpulse/core/common/coroutines/SafeRunCatchingTest.kt",
     "network_test": "core/network/src/commonTest/kotlin/dev/shounakmulay/devpulse/core/network/DevPulseNetworkClientTest.kt",
     "database_test": "core/data/db/src/jvmTest/kotlin/dev/shounakmulay/devpulse/core/data/db/FeedDiscoveryDatabaseTest.kt",
-    "domain_language": "CONTEXT.md"
+    "domain_language": "docs/agents/CONTEXT.md"
   },
   "gradle_options": [
     "--offline",
@@ -696,6 +696,10 @@
   },
   "guidance": [
     "AGENTS.md",
+    "CONTEXT-MAP.md",
+    "docs/agents/domain.md",
+    "docs/agents/issue-tracker.md",
+    "docs/agents/triage-labels.md",
     ".gitignore"
   ],
   "excluded_modules": [

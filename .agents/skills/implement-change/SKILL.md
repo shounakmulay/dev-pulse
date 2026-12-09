@@ -85,7 +85,7 @@ PostsList(onReadChanged = onReadChanged)
 ## Storage, work and lifetimes
 
 - Follow [change-database](../change-database/SKILL.md) for storage/query changes, [change-network](../change-network/SKILL.md) for remote data and [change-platform](../change-platform/SKILL.md) for native/DI/background work.
-- CONTEXT.md assigns publisher, user-owned and derived article fields separately. A feed sync must preserve user decisions and stable local identity. Trace the actual mapper and write statement before changing reconciliation.
+- [The DevPulse glossary](../../../docs/agents/CONTEXT.md) assigns publisher, user-owned and derived article fields separately. A feed sync must preserve user decisions and stable local identity. Trace the actual mapper and write statement before changing reconciliation.
 - Enqueue and observe long-running feed processing through the existing queue path. Do not start another queue loop in a ViewModel. Distinguish accepted/enqueued work from completed work, and inspect the current executor's owner and concurrency controls.
 - Use viewModelScope or subscription scopes for screen work, and the established application/service/worker owner for longer work. The suspend helpers in [DispatcherProvider](../../../core/common/src/commonMain/kotlin/dev/shounakmulay/devpulse/core/common/coroutines/DispatcherProvider.kt) rethrow CancellationException. Invoke exception-to-Result helpers only at a use-case boundary; cancellation must not become success, ordinary failure or retry.
 - Keep native APIs in configured platform source sets and update all actual implementations affected by a shared contract. Use current annotated Koin wiring at the application root.
