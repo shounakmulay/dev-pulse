@@ -18,6 +18,9 @@ import dev.shounakmulay.devpulse.core.navigation.Screen
 import dev.shounakmulay.devpulse.core.resources.stringRes
 import dev.shounakmulay.devpulse.core.ui.datetime.DateTimeStringConverter
 import dev.shounakmulay.devpulse.core.ui.text.TextResource
+import dev.shounakmulay.devpulse.feature.feed.components.articlelist.ArticleListQuery
+import dev.shounakmulay.devpulse.feature.feed.components.articlelist.ArticlePageItem
+import dev.shounakmulay.devpulse.feature.feed.components.articlelist.articlePages
 import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedInteractor
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeedPost
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeedPostSearchHighlights
@@ -106,15 +109,29 @@ class PostInteractor(
     fun getPostsWithFilterAndSort(
         filerAndSortFlow: Flow<Pair<RssPostSort?, List<RssPostFilter>>>,
     ): Flow<PagingData<UIFeedPost>> = filerAndSortFlow.flatMapLatest { (sort, filters) ->
-        getPaginatedFeedPostsUseCase(
-            filters = filters,
-            sort = sort ?: RssPostSort.PublishedNewest,
-        ).map { pagingData ->
-            pagingData.map {
-                toUIFeedPost(it)
-            }
-        }.flowOn(dispatcherProvider.defaultDispatcher)
+        getPosts(filters, sort ?: RssPostSort.PublishedNewest)
     }
+
+    internal fun getArticlePages(
+        queries: Flow<ArticleListQuery>,
+        feedId: UUID? = null,
+    ): Flow<PagingData<ArticlePageItem<UIFeedPost>>> = queries.articlePages { query ->
+        getPosts(
+            filters = buildList {
+                feedId?.let { add(RssPostFilter.FeedIds(setOf(it))) }
+                addAll(query.filters)
+                query.search?.let { add(RssPostFilter.SearchText(it)) }
+            },
+            sort = query.sort,
+        )
+    }
+
+    private fun getPosts(
+        filters: List<RssPostFilter>,
+        sort: RssPostSort,
+    ): Flow<PagingData<UIFeedPost>> = getPaginatedFeedPostsUseCase(filters, sort)
+        .map { pagingData -> pagingData.map(::toUIFeedPost) }
+        .flowOn(dispatcherProvider.defaultDispatcher)
 
     fun toUIFeedPost(postWithFeedIdentity: RssPostWithFeedIdentityAndSearch): UIFeedPost {
         val (post, feedIdentity) = postWithFeedIdentity

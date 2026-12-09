@@ -37,7 +37,7 @@ fun DPSearchTopAppBar(
     enabled: Boolean = true,
     textFieldColors: TextFieldColors? = null,
     appBarColors: TopAppBarColors? = null,
-    actions: @Composable RowScope.() -> Unit = {}
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
         modifier = modifier,
@@ -56,15 +56,16 @@ fun DPSearchTopAppBar(
                 colors = textFieldColors,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Search
+                    imeAction = ImeAction.Search,
                 ),
                 keyboardActions = KeyboardActions(
-                    onSearch = { keyboardController?.hide() }
+                    onSearch = { keyboardController?.hide() },
                 ),
                 trailingIcon = {
                     if (textValue.isNotEmpty()) {
                         DPIconButton(
                             icon = DPIcons.Close,
+                            enabled = enabled,
                             contentDescription = stringResource(stringRes.feed_search_clear),
                             onClick = {
                                 onTextValueChange("")
@@ -75,7 +76,7 @@ fun DPSearchTopAppBar(
                     }
                 },
             )
-        }
+        },
     )
 }
 

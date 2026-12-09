@@ -5,7 +5,10 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -25,11 +28,15 @@ import dev.shounakmulay.devpulse.core.ui.list.ScrollToTopFAB
 import dev.shounakmulay.devpulse.core.ui.list.isAtTop
 import dev.shounakmulay.devpulse.core.ui.list.paging.rememberPagingReturnPosition
 import dev.shounakmulay.devpulse.core.ui.screen.Screen
+import dev.shounakmulay.devpulse.feature.feed.components.articlelist.ArticleListQuery
+import dev.shounakmulay.devpulse.feature.feed.components.articlelist.ArticlePageItem
+import dev.shounakmulay.devpulse.feature.feed.components.articlelist.articleListFeedback
 import dev.shounakmulay.devpulse.feature.feed.components.browser.openBrowser
 import dev.shounakmulay.devpulse.feature.feed.components.postFilterSort.PostSortAndFilterEvent
 import dev.shounakmulay.devpulse.feature.feed.components.postFilterSort.PostSortAndFilterViewModel
 import dev.shounakmulay.devpulse.feature.feed.screens.postlist.ui.components.PostsList
 import devpulse.core.resources.generated.resources.post_search
+import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -45,6 +52,9 @@ fun PostListScreen(
 ) {
     val uriHandler = LocalUriHandler.current
     val posts = viewModel.posts.collectAsLazyPagingItems()
+    val feedback = articleListFeedback(posts.itemSnapshotList.items, posts.loadState.source)
+    val displayedQuery = feedback.displayedQuery
+    val queryKey = remember(displayedQuery) { displayedQuery?.let { Json.encodeToString(it) } }
     val lazyGridState = rememberLazyGridState()
     val appBarScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val searchFocusRequester = remember { FocusRequester() }
@@ -52,15 +62,26 @@ fun PostListScreen(
     val returnPositionController = rememberPagingReturnPosition(
         items = posts,
         gridState = lazyGridState,
-        keyOf = { it.id.value },
+        keyOf = { (it as? ArticlePageItem.Article)?.value?.id?.value.orEmpty() },
+        queryKey = queryKey,
     )
 
     OnTabReselect(navigator = navigator, tab = Screen.Tabs.Feed) {
         if (lazyGridState.isAtTop()) {
-            searchFocusRequester.requestFocus()
+            if (feedback.controlsEnabled) searchFocusRequester.requestFocus()
         } else {
             lazyGridState.animateScrollToItem(0)
             appBarScrollBehavior.expand()
+        }
+    }
+
+    var previousQuery by remember { mutableStateOf<ArticleListQuery?>(null) }
+    LaunchedEffect(displayedQuery) {
+        if (displayedQuery != null) {
+            if (previousQuery != null && displayedQuery != previousQuery) {
+                lazyGridState.requestScrollToItem(0)
+            }
+            previousQuery = displayedQuery
         }
     }
 
@@ -78,7 +99,8 @@ fun PostListScreen(
         viewModel = viewModel,
         topAppBar = {
             DPSearchTopAppBar(
-                modifier = Modifier.focusRequester(searchFocusRequester),
+                inputModifier = Modifier.focusRequester(searchFocusRequester),
+                enabled = feedback.controlsEnabled,
                 scrollBehavior = appBarScrollBehavior,
                 placeholder = stringResource(stringRes.post_search),
                 textValue = searchQuery,
@@ -118,10 +140,15 @@ fun PostListScreen(
                 postSortAndFilterViewModel = postSortAndFilterViewModel,
                 lazyGridState = lazyGridState,
                 posts = posts,
+                feedback = feedback,
                 onClearFilters = {
                     postSortAndFilterViewModel.onEvent(PostSortAndFilterEvent.OnClearFilters)
                 },
-                state = state,
+                onClearSearch = {
+                    viewModel.onEvent(PostListScreenEvent.OnSearchQueryChanged(""))
+                },
+                onAddFeed = { navigator.navigate(Screen.Tabs.Feed.AddFeed) },
+                postListItemVariant = state.feedPostListItemVariant,
                 onBookmarkChanged = { post, bookmarked ->
                     viewModel.onEvent(
                         PostListScreenEvent.OnPostBookmarkChanged(
