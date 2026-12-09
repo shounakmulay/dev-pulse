@@ -112,12 +112,6 @@
     <string name="article_reader">Reader</string>
     <string name="post_detail_rss">Content from the feed</string>
     <string name="post_detail_article">Content extracted from the website</string>
-    <string name="reader_extracted_missing">No extracted content is available</string>
-    <string name="reader_rss_missing">This feed didn’t provide article content</string>
-    <string name="reader_read_failed">Couldn’t prepare this article for reading</string>
-    <string name="reader_view_extracted">View extracted content</string>
-    <string name="reader_view_rss">View RSS content</string>
-    <string name="reader_open_web_view">Open web view</string>
     <string name="appearance">Appearance</string>
     <string name="post_search">Search posts</string>
     <string name="feed_action_add_a_feed">Add a feed</string>

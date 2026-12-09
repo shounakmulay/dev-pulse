@@ -17,17 +17,17 @@ class GetRssEncodedContentUseCase(
     private val convertToMarkdownUseCase: ConvertToMarkdownUseCase,
     private val savePostContentUseCase: SavePostContentUseCase,
     private val applicationScope: ApplicationScope,
-    private val dispatcherProvider: DispatcherProvider,
+    private val dispatcherProvider: DispatcherProvider
 ) {
     suspend operator fun invoke(
         postId: UUID,
-        type: RssFeedPostContentType,
+        type: RssFeedPostContentType
     ) = dispatcherProvider.runCatchingOnDefault {
         require(
             type in setOf(
                 RssFeedPostContentType.RSS_HTML,
-                RssFeedPostContentType.RSS_MARKDOWN,
-            ),
+                RssFeedPostContentType.RSS_MARKDOWN
+            )
         ) {
             "Invalid post content type: $type"
         }
@@ -37,30 +37,58 @@ class GetRssEncodedContentUseCase(
 
     private suspend fun getEncodedContent(
         postId: UUID,
-        type: RssFeedPostContentType,
+        type: RssFeedPostContentType
     ): RssFeedPostContent? {
         val content = postRepository.getPostRssEncodedContent(
             postId = postId,
-            type = type,
+            type = type
         )
 
-        if (content != null && content.content.isNotBlank()) return content
-        if (type != RssFeedPostContentType.RSS_MARKDOWN) return null
+        if (content != null) {
+            return content
+        }
 
-        val html = postRepository.getPostRssEncodedContent(postId = postId, type = RssFeedPostContentType.RSS_HTML)
-            ?.content
-        return convertAndCacheMarkdown(postId, html)
+        if (type == RssFeedPostContentType.RSS_MARKDOWN) {
+            val htmlContent = postRepository.getPostRssEncodedContent(
+                postId = postId,
+                type = RssFeedPostContentType.RSS_HTML
+            ) ?: return null
+
+            val parsedContent =
+                convertToMarkdownUseCase(htmlContent.content).getOrNull() ?: return null
+
+            applicationScope.launch {
+                savePostContentUseCase(
+                    postId = postId,
+                    type = RssFeedPostContentType.RSS_MARKDOWN,
+                    content = requireNotNull(parsedContent.markdown)
+                )
+            }
+            return RssFeedPostContent(
+                postId = postId,
+                type = RssFeedPostContentType.RSS_MARKDOWN,
+                content = requireNotNull(parsedContent.markdown)
+            )
+        }
+
+        return null
     }
 
-    private suspend fun getEncodedDescription(postId: UUID): RssFeedPostContent? = convertAndCacheMarkdown(postId, postRepository.getPostDescription(postId))
-
-    private suspend fun convertAndCacheMarkdown(postId: UUID, html: String?): RssFeedPostContent? {
-        if (html.isNullOrBlank()) return null
-        val markdown = convertToMarkdownUseCase(html).getOrThrow()?.markdown
-            ?.takeIf(String::isNotBlank) ?: return null
+    private suspend fun getEncodedDescription(postId: UUID): RssFeedPostContent? {
+        val description = postRepository.getPostDescription(postId) ?: return null
+        val descriptionMarkdown =
+            convertToMarkdownUseCase(html = description).getOrNull() ?: return null
         applicationScope.launch {
-            savePostContentUseCase(postId = postId, type = RssFeedPostContentType.RSS_MARKDOWN, content = markdown)
+            savePostContentUseCase(
+                postId = postId,
+                type = RssFeedPostContentType.RSS_MARKDOWN,
+                content = requireNotNull(descriptionMarkdown.markdown)
+            )
         }
-        return RssFeedPostContent(postId = postId, type = RssFeedPostContentType.RSS_MARKDOWN, content = markdown)
+        return RssFeedPostContent(
+            postId = postId,
+            type = RssFeedPostContentType.RSS_MARKDOWN,
+            content = requireNotNull(descriptionMarkdown.markdown)
+        )
     }
 }

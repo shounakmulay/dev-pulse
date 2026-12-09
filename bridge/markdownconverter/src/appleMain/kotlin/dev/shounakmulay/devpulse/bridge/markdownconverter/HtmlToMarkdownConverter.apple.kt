@@ -1,17 +1,17 @@
 package dev.shounakmulay.devpulse.bridge.markdownconverter
 
 import dev.shounakmulay.devpulse.core.common.coroutines.DispatcherProvider
-import kotlinx.coroutines.withContext
+import dev.shounakmulay.devpulse.core.common.coroutines.runCatchingOnDefault
 import org.koin.core.annotation.Factory
 
 @Factory
 class AppleHtmlToMarkdownConverter(
-    private val dispatcherProvider: DispatcherProvider,
+    private val dispatcherProvider: DispatcherProvider
 ) : HtmlToMarkdownConverter {
-    override suspend fun convert(html: String): String? = withContext(dispatcherProvider.defaultDispatcher) {
-        val converter = checkNotNull(nativeHtmlToMarkdownConverter)
-        checkNotNull(converter.convert(html)) { "HTML to Markdown conversion failed" }
-    }
+        override suspend fun convert(html: String): String? = dispatcherProvider.runCatchingOnDefault {
+        requireNotNull(nativeHtmlToMarkdownConverter)
+        nativeHtmlToMarkdownConverter?.convert(html)
+    }.getOrNull()
 }
 
 interface HtmlToMarkdownConverterProtocol {

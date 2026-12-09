@@ -13,8 +13,6 @@ import dev.shounakmulay.devpulse.core.ui.event.EventHandler
 import dev.shounakmulay.devpulse.core.ui.viewmodel.MviViewModel
 import dev.shounakmulay.devpulse.feature.feed.interactor.post.PostInteractor
 import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.PostDetailScreenSection
-import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.ReaderBody
-import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.toReaderBody
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.launch
@@ -36,16 +34,22 @@ class PostDetailViewModel(
     override fun createStateSerializer() = PostDetailScreenState.serializer()
 
     override fun bindStateSources(stateSubscriptionScope: CoroutineScope) {
-        if (state.value.extractedBody == ReaderBody.Loading) {
-            stateSubscriptionScope.launch {
-                val body = getPostContentUseCase(postId, type = RssFeedPostContentType.MARKDOWN).toReaderBody()
-                setState { copy(extractedBody = body) }
+        stateSubscriptionScope.launch {
+            val content = getPostContentUseCase(postId, type = RssFeedPostContentType.MARKDOWN).getOrNull()
+            setState {
+                copy(
+                    content = content,
+                )
             }
         }
-        if (state.value.rssBody == ReaderBody.Loading) {
-            stateSubscriptionScope.launch {
-                val body = getRssEncodedContentUseCase(postId, type = RssFeedPostContentType.RSS_MARKDOWN).toReaderBody()
-                setState { copy(rssBody = body) }
+        stateSubscriptionScope.launch {
+            val content =
+                getRssEncodedContentUseCase(postId, type = RssFeedPostContentType.RSS_MARKDOWN)
+                    .getOrNull()
+            setState {
+                copy(
+                    rssContent = content,
+                )
             }
         }
         getPostDetailUseCase(postId)
@@ -68,7 +72,7 @@ class PostDetailViewModel(
                 postEffect(PostDetailScreenEffect.OpenInBrowser(target))
             }
 
-            is PostDetailScreenEvent.ContentAvailable -> onContentAvailable(event.section)
+            PostDetailScreenEvent.ContentAvailable -> onContentAvailable()
 
             is PostDetailScreenEvent.SetPostRead -> setPostRead(event.postId, event.isRead)
 
@@ -82,13 +86,11 @@ class PostDetailViewModel(
         }
     }
 
-    private fun onContentAvailable(section: PostDetailScreenSection) {
+    private fun onContentAvailable() {
         intent {
             var shouldMarkRead = false
             reduce {
-                shouldMarkRead = state.post != null && state.autoReadPending &&
-                    state.selectedSection == section &&
-                    state.selectedBody is ReaderBody.Readable
+                shouldMarkRead = state.post != null && state.autoReadPending
                 if (shouldMarkRead) {
                     state.copy(autoReadPending = false)
                 } else {

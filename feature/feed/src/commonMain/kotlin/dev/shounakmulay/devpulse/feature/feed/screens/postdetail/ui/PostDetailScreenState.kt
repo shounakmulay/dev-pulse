@@ -1,10 +1,10 @@
 package dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui
 
 import androidx.compose.runtime.Immutable
+import dev.shounakmulay.devpulse.core.domain.models.post.RssFeedPostContent
 import dev.shounakmulay.devpulse.core.ui.screen.ScreenState
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeedPost
 import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.PostDetailScreenSection
-import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.ReaderBody
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -17,13 +17,7 @@ data class PostDetailScreenState(
     @Transient
     val post: UIFeedPost? = null,
     @Transient
-    val extractedBody: ReaderBody = ReaderBody.Loading,
+    val content: RssFeedPostContent? = null,
     @Transient
-    val rssBody: ReaderBody = ReaderBody.Loading,
-) : ScreenState {
-    internal val selectedBody: ReaderBody
-        get() = when (selectedSection) {
-            PostDetailScreenSection.RSS -> rssBody
-            PostDetailScreenSection.EXTRACTED -> extractedBody
-        }
-}
+    val rssContent: RssFeedPostContent? = null,
+) : ScreenState

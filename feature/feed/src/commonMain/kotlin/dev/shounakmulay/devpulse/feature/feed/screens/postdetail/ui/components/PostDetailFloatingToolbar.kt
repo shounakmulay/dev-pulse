@@ -37,7 +37,7 @@ import dev.shounakmulay.devpulse.core.designsystem.components.dpIconToggleButton
 import dev.shounakmulay.devpulse.core.designsystem.compose.DPComponentPreview
 import dev.shounakmulay.devpulse.core.designsystem.compose.Preview
 import dev.shounakmulay.devpulse.core.designsystem.icon.DPIcons
-import dev.shounakmulay.devpulse.core.designsystem.theme.LocalDPSpacing
+import dev.shounakmulay.devpulse.core.designsystem.theme.DPTheme
 import dev.shounakmulay.devpulse.core.resources.stringRes
 import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.PostDetailScreenSection
 import devpulse.core.resources.generated.resources.post_detail_article
@@ -58,14 +58,14 @@ internal fun BoxScope.PostDetailFloatingToolbar(
         modifier = Modifier
             .zIndex(10f)
             .align(Alignment.BottomCenter)
-            .padding(horizontal = LocalDPSpacing.current.lg, vertical = LocalDPSpacing.current.sm),
+            .padding(horizontal = DPTheme.spacing.lg, vertical = DPTheme.spacing.sm),
     ) {
         HorizontalFloatingToolbar(
             expanded = true,
             colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
                 toolbarContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             ),
-            contentPadding = PaddingValues(LocalDPSpacing.current.xs),
+            contentPadding = PaddingValues(DPTheme.spacing.xs),
         ) {
             val interactionSources = remember {
                 List(PostDetailScreenSection.entries.size) { MutableInteractionSource() }
@@ -103,7 +103,7 @@ internal fun BoxScope.PostDetailFloatingToolbar(
                                     ),
                                     interactionSource = interactionSources[index],
                                     modifier = Modifier.fillMaxWidth(),
-                                    variant = DPIconButtonVariant.Secondary,
+                                    variant = DPIconButtonVariant.Secondary
                                 )
                             }
                         },
@@ -119,7 +119,7 @@ internal fun BoxScope.PostDetailFloatingToolbar(
 @Composable
 private fun PostDetailFloatingToolbarPreview() {
     Preview {
-        Column(verticalArrangement = Arrangement.spacedBy(LocalDPSpacing.current.lg)) {
+        Column(verticalArrangement = Arrangement.spacedBy(DPTheme.spacing.lg)) {
             PostDetailScreenSection.entries.forEach { section ->
                 var selectedSection by remember(section) { mutableStateOf(section) }
                 Box(Modifier.size(width = 320.dp, height = 100.dp)) {

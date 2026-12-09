@@ -21,46 +21,77 @@ class GetPostContentUseCase(
     private val fetchPostContentUseCase: FetchPostContentUseCase,
     private val convertPostContentUseCase: ConvertToMarkdownUseCase,
     private val dispatcherProvider: DispatcherProvider,
-    private val applicationScope: ApplicationScope,
+    private val applicationScope: ApplicationScope
 ) {
     suspend operator fun invoke(
         postId: UUID,
-        type: RssFeedPostContentType,
+        type: RssFeedPostContentType
     ) = dispatcherProvider.runCatchingOnDefault {
         require(
             type in setOf(
                 RssFeedPostContentType.HTML,
-                RssFeedPostContentType.MARKDOWN,
-            ),
+                RssFeedPostContentType.MARKDOWN
+            )
         ) {
             "Invalid post content type: $type"
         }
 
         val content = postRepository.getPostContent(
             postId = postId,
-            type = type,
+            type = type
         )
 
-        if (content != null && content.content.isNotBlank()) {
+        if (content != null) {
             return@runCatchingOnDefault content
         }
 
-        val parsedContent = if (type == RssFeedPostContentType.MARKDOWN) tryParseFromHtml(postId) else null
-        val resolvedContent = parsedContent ?: fetchPostContentUseCase(postId, type).getOrThrow()
-        saveContentAsync(resolvedContent, postId)
+        var parsedContent: RssParsedPostContent? = null
 
-        val readableContent = when (type) {
-            RssFeedPostContentType.HTML -> resolvedContent.html
-            RssFeedPostContentType.MARKDOWN -> resolvedContent.markdown
-            else -> null
+        if (type == RssFeedPostContentType.MARKDOWN) {
+            parsedContent = tryParseFromHtml(postId)
         }
-        readableContent?.takeIf(String::isNotBlank)?.let { RssFeedPostContent(postId = postId, type = type, content = it) }
+
+        if (parsedContent == null) {
+            parsedContent = fetchPostContentUseCase(postId, type).getOrNull()
+        }
+
+        if (parsedContent != null) {
+            saveContentAsync(parsedContent, postId)
+        }
+
+        feedPostContent(type, postId, parsedContent)
     }
 
-    private suspend fun tryParseFromHtml(postId: UUID): RssParsedPostContent? {
-        val htmlContent = postRepository.getPostContent(postId = postId, type = RssFeedPostContentType.HTML)
-            ?.content?.takeIf(String::isNotBlank) ?: return null
-        return convertPostContentUseCase(htmlContent).getOrThrow() ?: RssParsedPostContent(html = null, markdown = null)
+    private suspend fun tryParseFromHtml(
+        postId: UUID,
+    ): RssParsedPostContent? {
+        val htmlContent = postRepository.getPostContent(
+            postId = postId,
+            type = RssFeedPostContentType.HTML
+        ) ?: return null
+        return convertPostContentUseCase(htmlContent.content).getOrNull()
+    }
+
+    private fun feedPostContent(
+        type: RssFeedPostContentType,
+        postId: UUID,
+        parsedContent: RssParsedPostContent?
+    ): RssFeedPostContent? = when (type) {
+        RssFeedPostContentType.HTML -> {
+            RssFeedPostContent(
+                postId = postId,
+                type = type,
+                content = requireNotNull(parsedContent?.html)
+            )
+        }
+
+        RssFeedPostContentType.MARKDOWN -> RssFeedPostContent(
+            postId = postId,
+            type = type,
+            content = requireNotNull(parsedContent?.markdown)
+        )
+
+        else -> null
     }
 
     private fun saveContentAsync(
@@ -68,29 +99,30 @@ class GetPostContentUseCase(
         postId: UUID,
     ) = applicationScope.launch {
         buildList {
-            parsedContent.html?.takeIf(String::isNotBlank)?.let {
+            parsedContent.html?.let {
                 add(
                     async {
                         savePostContentUseCase(
                             postId = postId,
                             type = RssFeedPostContentType.HTML,
-                            content = it,
+                            content = it
                         )
-                    },
+                    }
                 )
             }
 
-            parsedContent.markdown?.takeIf(String::isNotBlank)?.let {
+            parsedContent.markdown?.let {
                 add(
                     async {
                         savePostContentUseCase(
                             postId = postId,
                             type = RssFeedPostContentType.MARKDOWN,
-                            content = it,
+                            content = it
                         )
-                    },
+                    }
                 )
             }
         }.awaitAll()
     }
 }
+

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -20,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,11 +29,8 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.shounakmulay.devpulse.core.designsystem.components.DPContentFeedback
-import dev.shounakmulay.devpulse.core.designsystem.components.DPFeedbackAction
 import dev.shounakmulay.devpulse.core.designsystem.components.DPIconButton
 import dev.shounakmulay.devpulse.core.designsystem.components.DPIconButtonVariant
-import dev.shounakmulay.devpulse.core.designsystem.components.DPLinearProgressIndicator
 import dev.shounakmulay.devpulse.core.designsystem.components.DPSectionDivider
 import dev.shounakmulay.devpulse.core.designsystem.components.DPTextDot
 import dev.shounakmulay.devpulse.core.designsystem.components.DPTextView
@@ -45,7 +40,6 @@ import dev.shounakmulay.devpulse.core.designsystem.theme.DPSize
 import dev.shounakmulay.devpulse.core.designsystem.theme.LocalDPSpacing
 import dev.shounakmulay.devpulse.core.domain.models.common.UUID
 import dev.shounakmulay.devpulse.core.navigation.scene.listDetail.LocalExpandableDetailPaneContext
-import dev.shounakmulay.devpulse.core.resources.stringRes
 import dev.shounakmulay.devpulse.core.ui.image.DPFeedImage
 import dev.shounakmulay.devpulse.core.ui.image.DPImage
 import dev.shounakmulay.devpulse.core.ui.sharing.rememberSharingService
@@ -54,112 +48,49 @@ import dev.shounakmulay.devpulse.feature.feed.components.postRead.PostReadMenu
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeedPost
 import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.components.markdown.DPMarkdown
 import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.PostDetailScreenState
-import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.PostDetailScreenSection
-import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.ReaderBody
-import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.recovery
-import devpulse.core.resources.generated.resources.reader_extracted_missing
-import devpulse.core.resources.generated.resources.reader_open_web_view
-import devpulse.core.resources.generated.resources.reader_read_failed
-import devpulse.core.resources.generated.resources.reader_rss_missing
-import devpulse.core.resources.generated.resources.reader_view_extracted
-import devpulse.core.resources.generated.resources.reader_view_rss
-import org.jetbrains.compose.resources.stringResource
+import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.readerBodyMarkdown
 
 @Composable
 internal fun PostDetailContent(
     state: PostDetailScreenState,
     onReadChanged: (UUID, Boolean) -> Unit = { _, _ -> },
-    onContentAvailable: (PostDetailScreenSection) -> Unit,
+    onContentAvailable: () -> Unit = {},
     listState: LazyListState,
     onBookmarkChanged: (Boolean) -> Unit,
     onOpenInBrowser: (String) -> Unit,
-    onOpenWebView: (String) -> Unit,
-    onSectionSelected: (PostDetailScreenSection) -> Unit,
     onOpenContentTextSettings: () -> Unit,
     onImageClick: (link: String) -> Unit,
     onNavigateToFeed: (UUID) -> Unit,
 ) {
-    val header: LazyListScope.() -> Unit = {
-        postDetailContentHeader(
-            post = state.post,
-            onImageClick = onImageClick,
-            onFeedClick = onNavigateToFeed,
-        )
-        postDetailContentHeaderActions(
-            onReadChanged = onReadChanged,
-            post = state.post,
-            onBookmarkChanged = onBookmarkChanged,
-            onOpenInBrowser = onOpenInBrowser,
-            onOpenContentTextSettings = onOpenContentTextSettings,
-        )
+    val markdown = readerBodyMarkdown(
+        section = state.selectedSection,
+        article = state.content?.content,
+        rss = state.rssContent?.content,
+        description = state.post?.summary,
+    )
+    LaunchedEffect(markdown, state.post?.id) {
+        if (state.post != null && markdown.isNotBlank()) onContentAvailable()
     }
 
-    val section = state.selectedSection
-    when (val body = state.selectedBody) {
-        is ReaderBody.Readable -> key(section, body) {
-            LaunchedEffect(state.post?.id, state.autoReadPending) {
-                if (state.post != null && state.autoReadPending) onContentAvailable(section)
-            }
-            DPMarkdown(
-                markdown = body.markdown,
-                header = header,
-                listState = listState,
+    DPMarkdown(
+        markdown = markdown,
+        listState = listState,
+        header = {
+            postDetailContentHeader(
+                post = state.post,
                 onImageClick = onImageClick,
+                onFeedClick = onNavigateToFeed,
             )
-        }
-
-        ReaderBody.Loading, ReaderBody.Missing, ReaderBody.Failed -> Column(Modifier.fillMaxSize()) {
-            if (body == ReaderBody.Loading) {
-                DPLinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-            LazyColumn(modifier = Modifier.weight(1f), state = listState) {
-                header()
-                if (body != ReaderBody.Loading) {
-                    item {
-                        ReaderBodyFeedback(
-                            section = section,
-                            failed = body == ReaderBody.Failed,
-                            publisherUrl = state.post?.articleUrl,
-                            onSectionSelected = onSectionSelected,
-                            onOpenWebView = onOpenWebView,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReaderBodyFeedback(
-    section: PostDetailScreenSection,
-    failed: Boolean,
-    publisherUrl: String?,
-    onSectionSelected: (PostDetailScreenSection) -> Unit,
-    onOpenWebView: (String) -> Unit,
-) {
-    val recovery = section.recovery(publisherUrl)
-    DPContentFeedback(
-        icon = if (failed) DPIcons.Failed else DPIcons.Article,
-        title = stringResource(
-            when {
-                failed -> stringRes.reader_read_failed
-                section == PostDetailScreenSection.RSS -> stringRes.reader_rss_missing
-                else -> stringRes.reader_extracted_missing
-            },
-        ),
-        primaryAction = DPFeedbackAction(
-            label = stringResource(
-                when (recovery.section) {
-                    PostDetailScreenSection.RSS -> stringRes.reader_view_rss
-                    PostDetailScreenSection.EXTRACTED -> stringRes.reader_view_extracted
-                },
-            ),
-            onClick = { onSectionSelected(recovery.section) },
-        ),
-        secondaryAction = recovery.publisherUrl?.let { url ->
-            DPFeedbackAction(label = stringResource(stringRes.reader_open_web_view), onClick = { onOpenWebView(url) })
+            postDetailContentHeaderActions(
+                onReadChanged = onReadChanged,
+                post = state.post,
+                onBookmarkChanged = onBookmarkChanged,
+                onOpenInBrowser = onOpenInBrowser,
+                onOpenContentTextSettings = onOpenContentTextSettings,
+            )
         },
+        footer = { },
+        onImageClick = onImageClick,
     )
 }
 

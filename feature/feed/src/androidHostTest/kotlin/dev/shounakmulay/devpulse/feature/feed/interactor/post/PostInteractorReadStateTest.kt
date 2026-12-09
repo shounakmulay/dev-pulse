@@ -41,20 +41,15 @@ import dev.shounakmulay.devpulse.core.domain.models.raw.parsed.ParsedFeed
 import dev.shounakmulay.devpulse.core.domain.settings.content.GetBrowserOpeningTargetUseCase
 import dev.shounakmulay.devpulse.core.domain.settings.content.SetContentTextSettingFontScaleUseCase
 import dev.shounakmulay.devpulse.core.domain.settings.content.SetContentTextSettingLineHeightScaleUseCase
-import dev.shounakmulay.devpulse.core.logging.consent.AnalyticsConsentProvider
-import dev.shounakmulay.devpulse.core.logging.consent.DPAnalyticsConsent
 import dev.shounakmulay.devpulse.core.logging.events.DPEvent
 import dev.shounakmulay.devpulse.core.ui.datetime.DateTimeStringConverter
 import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedInteractor
 import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.PostDetailScreenEvent
 import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.PostDetailViewModel
-import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.PostDetailScreenSection
-import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.ReaderBody
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -69,7 +64,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -168,18 +162,17 @@ class PostInteractorReadStateTest {
         withViewModel { viewModel, fixture ->
             fixture.repository.posts.emit(article())
             viewModel.awaitPost()
-            viewModel.awaitSelectedBody { it is ReaderBody.Readable }
             val release = CompletableDeferred<Unit>()
             fixture.repository.waitFor = release
 
-            repeat(5) { viewModel.onEvent(PostDetailScreenEvent.ContentAvailable(PostDetailScreenSection.RSS)) }
+            repeat(5) { viewModel.onEvent(PostDetailScreenEvent.ContentAvailable) }
             viewModel.flushEvents()
 
             assertEquals(listOf(PostId to true), fixture.repository.commands)
             assertFalse(viewModel.state.value.autoReadPending)
             release.complete(Unit)
             viewModel.flushEvents()
-            viewModel.onEvent(PostDetailScreenEvent.ContentAvailable(PostDetailScreenSection.RSS))
+            viewModel.onEvent(PostDetailScreenEvent.ContentAvailable)
             viewModel.flushEvents()
             assertEquals(listOf(PostId to true), fixture.repository.commands)
         }
@@ -193,7 +186,7 @@ class PostInteractorReadStateTest {
             viewModel.onEvent(PostDetailScreenEvent.SetPostRead(postId = PostId, isRead = false))
             viewModel.flushEvents()
 
-            repeat(3) { viewModel.onEvent(PostDetailScreenEvent.ContentAvailable(PostDetailScreenSection.RSS)) }
+            repeat(3) { viewModel.onEvent(PostDetailScreenEvent.ContentAvailable) }
             viewModel.flushEvents()
 
             assertEquals(listOf(PostId to false), fixture.repository.commands)
@@ -217,7 +210,7 @@ class PostInteractorReadStateTest {
                 restored.awaitPost()
                 assertFalse(restored.state.value.autoReadPending)
 
-                restored.onEvent(PostDetailScreenEvent.ContentAvailable(PostDetailScreenSection.RSS))
+                restored.onEvent(PostDetailScreenEvent.ContentAvailable)
                 restored.flushEvents()
 
                 assertEquals(listOf(PostId to false), fixture.repository.commands)
@@ -230,15 +223,14 @@ class PostInteractorReadStateTest {
     @Test
     fun `Given no post metadata When content availability arrives Then a later post can still be marked read`() = runTest {
         withViewModel { viewModel, fixture ->
-            viewModel.onEvent(PostDetailScreenEvent.ContentAvailable(PostDetailScreenSection.RSS))
+            viewModel.onEvent(PostDetailScreenEvent.ContentAvailable)
             viewModel.flushEvents()
             assertTrue(viewModel.state.value.autoReadPending)
             assertEquals(emptyList(), fixture.repository.commands)
 
             fixture.repository.posts.emit(article())
             viewModel.awaitPost()
-            viewModel.awaitSelectedBody { it is ReaderBody.Readable }
-            viewModel.onEvent(PostDetailScreenEvent.ContentAvailable(PostDetailScreenSection.RSS))
+            viewModel.onEvent(PostDetailScreenEvent.ContentAvailable)
             viewModel.flushEvents()
 
             assertEquals(listOf(PostId to true), fixture.repository.commands)
@@ -246,108 +238,12 @@ class PostInteractorReadStateTest {
         }
     }
 
-    @Test
-    fun `Given two delayed bodies When RSS fails and Extracted succeeds Then only visible selected text marks the article read`() = runTest {
-        val rss = CompletableDeferred<String>()
-        val extracted = CompletableDeferred<String>()
-        withViewModel(configure = {
-            repository.rss = rss
-            repository.extracted = extracted
-        }) { viewModel, fixture ->
-            fixture.repository.posts.emit(article())
-            viewModel.awaitPost()
-            assertEquals(ReaderBody.Loading, viewModel.state.value.selectedBody)
-
-            viewModel.onEvent(PostDetailScreenEvent.OnSectionSelected(PostDetailScreenSection.EXTRACTED))
-            viewModel.flushEvents()
-            assertEquals(ReaderBody.Loading, viewModel.state.value.selectedBody)
-            rss.completeExceptionally(IllegalStateException("Cannot read RSS body"))
-            viewModel.onEvent(PostDetailScreenEvent.OnSectionSelected(PostDetailScreenSection.RSS))
-            viewModel.awaitSelectedBody { it == ReaderBody.Failed }
-            viewModel.onEvent(PostDetailScreenEvent.ContentAvailable(PostDetailScreenSection.RSS))
-            viewModel.flushEvents()
-            assertEquals(emptyList(), fixture.repository.commands)
-
-            extracted.complete("## Extracted article text")
-            viewModel.awaitBody(PostDetailScreenSection.EXTRACTED) { it is ReaderBody.Readable }
-            viewModel.onEvent(PostDetailScreenEvent.ContentAvailable(PostDetailScreenSection.EXTRACTED))
-            viewModel.flushEvents()
-            assertEquals(emptyList(), fixture.repository.commands)
-
-            viewModel.onEvent(PostDetailScreenEvent.OnSectionSelected(PostDetailScreenSection.EXTRACTED))
-            viewModel.awaitSelectedBody { it is ReaderBody.Readable }
-            viewModel.onEvent(PostDetailScreenEvent.ContentAvailable(PostDetailScreenSection.EXTRACTED))
-            viewModel.flushEvents()
-            assertEquals(listOf(PostId to true), fixture.repository.commands)
-        }
-    }
-
-    @Test
-    fun `Given a feed contains only a summary When the converted summary appears Then automatic read can write`() = runTest {
-        withViewModel(configure = { repository.rss = CompletableDeferred("") }) { viewModel, fixture ->
-            fixture.repository.posts.emit(article())
-            viewModel.awaitPost()
-            val body = assertIs<ReaderBody.Readable>(viewModel.awaitSelectedBody { it != ReaderBody.Loading })
-            assertEquals("Publisher summary", body.markdown.content)
-            assertEquals(emptyList(), fixture.repository.commands)
-
-            viewModel.onEvent(PostDetailScreenEvent.ContentAvailable(PostDetailScreenSection.RSS))
-            viewModel.flushEvents()
-            assertEquals(listOf(PostId to true), fixture.repository.commands)
-        }
-    }
-
-    @Test
-    fun `Given full RSS HTML cannot be converted When an article also has a summary Then RSS reports failure`() = runTest {
-        withViewModel(configure = {
-            repository.rss = CompletableDeferred("")
-            repository.rssHtml = "<article>Full body</article>"
-            repository.badHtml = repository.rssHtml
-        }) { viewModel, fixture ->
-            fixture.repository.posts.emit(article())
-            viewModel.awaitPost()
-
-            assertEquals(ReaderBody.Failed, viewModel.awaitSelectedBody { it != ReaderBody.Loading })
-            viewModel.onEvent(PostDetailScreenEvent.ContentAvailable(PostDetailScreenSection.RSS))
-            viewModel.flushEvents()
-            assertEquals(emptyList(), fixture.repository.commands)
-        }
-    }
-
-    @Test
-    fun `Given publisher extraction returns no text When switching from readable RSS Then Extracted is missing`() = runTest {
-        withViewModel(configure = { repository.extracted = CompletableDeferred("") }) { viewModel, fixture ->
-            fixture.repository.posts.emit(article())
-            viewModel.awaitPost()
-            viewModel.awaitSelectedBody { it is ReaderBody.Readable }
-
-            viewModel.onEvent(PostDetailScreenEvent.OnSectionSelected(PostDetailScreenSection.EXTRACTED))
-            viewModel.awaitSelectedBody { it == ReaderBody.Missing }
-            viewModel.onEvent(PostDetailScreenEvent.ContentAvailable(PostDetailScreenSection.EXTRACTED))
-            viewModel.flushEvents()
-            assertEquals(emptyList(), fixture.repository.commands)
-        }
-    }
-
-    private suspend fun TestScope.withViewModel(
-        configure: Fixture.() -> Unit = {},
-        block: suspend TestScope.(PostDetailViewModel, Fixture) -> Unit,
-    ) {
+    private suspend fun TestScope.withViewModel(block: suspend TestScope.(PostDetailViewModel, Fixture) -> Unit) {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
         val savedState = SavedStateHandle()
-        startKoin {
-            modules(module {
-                single { savedState }
-                single<AnalyticsConsentProvider> {
-                    object : AnalyticsConsentProvider {
-                        override fun getConsent() = DPAnalyticsConsent()
-                        override fun observeConsent() = flowOf(getConsent())
-                    }
-                }
-            })
-        }
-        val fixture = Fixture(dispatcher).apply(configure)
+        startKoin { modules(module { single { savedState } }) }
+        val fixture = Fixture(dispatcher)
         val viewModel = fixture.viewModel()
         try {
             backgroundScope.launch(dispatcher) { viewModel.container.refCountStateFlow.collect {} }
@@ -363,17 +259,6 @@ class PostInteractorReadStateTest {
 
     private suspend fun PostDetailViewModel.awaitPost() = withContext(Dispatchers.Default) {
         withTimeout(5_000) { state.first { it.post != null } }
-    }
-
-    private suspend fun PostDetailViewModel.awaitSelectedBody(predicate: (ReaderBody) -> Boolean): ReaderBody = withContext(Dispatchers.Default) {
-        withTimeout(5_000) { state.first { predicate(it.selectedBody) }.selectedBody }
-    }
-
-    private suspend fun PostDetailViewModel.awaitBody(
-        section: PostDetailScreenSection,
-        predicate: (ReaderBody) -> Boolean,
-    ): ReaderBody = withContext(Dispatchers.Default) {
-        withTimeout(5_000) { state.first { predicate(it.copy(selectedSection = section).selectedBody) }.copy(selectedSection = section).selectedBody }
     }
 
     private suspend fun PostDetailViewModel.flushEvents() = withContext(Dispatchers.Default) {
@@ -476,29 +361,20 @@ class PostInteractorReadStateTest {
             thrown?.let { throw it }
             waitFor?.await()
         }
-        var rss = CompletableDeferred("RSS body")
-        var extracted = CompletableDeferred("Article body")
-        var rssHtml: String? = null
-        var badHtml: String? = null
         val posts = MutableSharedFlow<RssPostWithFeedIdentityAndSearch>(replay = 1)
         override fun getPost(id: UUID): Flow<RssPostWithFeedIdentityAndSearch> = posts
         override suspend fun upsertPosts(posts: List<RssFeedPost>) = error("Unused")
         override fun observePosts(query: RssPostQuery, pagingConfig: PagingConfig): Flow<PagingData<RssPostWithFeedIdentityAndSearch>> = emptyFlow()
         override fun observeRecentPosts(maxCount: Int): Flow<List<RssPostWithFeedIdentityAndSearch>> = emptyFlow()
         override suspend fun setPostBookmarked(id: UUID, bookmarked: Boolean) = error("Unused")
-        override suspend fun fetchPostContentUseCase(postId: UUID, type: RssFeedPostContentType) =
-            RssParsedPostContent(html = null, markdown = null)
-        override suspend fun getPostContent(postId: UUID, type: RssFeedPostContentType): RssFeedPostContent? =
-            if (type == RssFeedPostContentType.MARKDOWN) RssFeedPostContent(postId = postId, type = type, content = extracted.await()) else null
-        override suspend fun savePostContent(content: RssFeedPostContent) = Unit
-        override suspend fun getPostRssEncodedContent(postId: UUID, type: RssFeedPostContentType): RssFeedPostContent? =
-            (if (type == RssFeedPostContentType.RSS_MARKDOWN) rss.await() else rssHtml)
-                ?.let { RssFeedPostContent(postId = postId, type = type, content = it) }
-        override suspend fun getPostDescription(postId: UUID): String = "<p>Publisher summary</p>"
-        override suspend fun convertToMarkdown(html: String): RssParsedPostContent {
-            check(html != badHtml) { "Cannot convert full RSS HTML" }
-            return RssParsedPostContent(html = null, markdown = "Publisher summary")
-        }
+        override suspend fun fetchPostContentUseCase(postId: UUID, type: RssFeedPostContentType): RssParsedPostContent = error("Unused")
+        override suspend fun getPostContent(postId: UUID, type: RssFeedPostContentType): RssFeedPostContent =
+            RssFeedPostContent(postId = postId, type = type, content = "Article body")
+        override suspend fun savePostContent(content: RssFeedPostContent) = error("Unused")
+        override suspend fun getPostRssEncodedContent(postId: UUID, type: RssFeedPostContentType): RssFeedPostContent =
+            RssFeedPostContent(postId = postId, type = type, content = "RSS body")
+        override suspend fun getPostDescription(postId: UUID): String? = error("Unused")
+        override suspend fun convertToMarkdown(html: String): RssParsedPostContent? = error("Unused")
         override suspend fun getLatestPostPublishedTimeForFeed(feedId: UUID): Long? = error("Unused")
     }
 

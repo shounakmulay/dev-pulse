@@ -7,12 +7,13 @@ import ComposeApp
 import HtmlToMarkdown
 
 class HtmlToMarkdownConverter: HtmlToMarkdownConverterProtocol {
-    func convert(html: String) -> String? {
+   func convert(html: String) -> String? {
         do {
-            let result = try HtmlToMarkdown.convert(html: html, options: nil)
-            return result.content()?.toString() ?? ""
-        } catch {
-            return nil
-        }
-    }
+           let result = try HtmlToMarkdown.convert(html: html, options: nil)
+           let markdown = result.content()?.toString()
+           return markdown
+       } catch {
+           return nil
+       }
+   }
 }
