@@ -554,8 +554,7 @@
     "coroutine_test": "core/common/src/commonTest/kotlin/dev/shounakmulay/devpulse/core/common/coroutines/SafeRunCatchingTest.kt",
     "network_test": "core/network/src/commonTest/kotlin/dev/shounakmulay/devpulse/core/network/DevPulseNetworkClientTest.kt",
     "database_test": "core/data/db/src/jvmTest/kotlin/dev/shounakmulay/devpulse/core/data/db/FeedDiscoveryDatabaseTest.kt",
-    "domain_language": "CONTEXT.md",
-    "claude_adapter": ".claude/skills/verify-change/SKILL.md"
+    "domain_language": "docs/agents/CONTEXT.md"
   },
   "gradle_options": [
     "--offline",
@@ -567,7 +566,6 @@
   "workflows": {
     "plan-change": {
       "path": ".agents/skills/plan-change/SKILL.md",
-      "adapter": ".claude/skills/plan-change/SKILL.md",
       "sources": [
         "buildSrc/src/main/kotlin/dev/shounakmulay/devpulse/buildsrc/constants/Modules.kt",
         "core/domain/settings/src/commonMain/kotlin/dev/shounakmulay/devpulse/core/domain/settings/feed/SetSyncInBackgroundUseCase.kt",
@@ -581,7 +579,6 @@
     },
     "implement-change": {
       "path": ".agents/skills/implement-change/SKILL.md",
-      "adapter": ".claude/skills/implement-change/SKILL.md",
       "sources": [
         "core/ui/src/commonMain/kotlin/dev/shounakmulay/devpulse/core/ui/viewmodel/MviViewModel.kt",
         "feature/feed/src/commonMain/kotlin/dev/shounakmulay/devpulse/feature/feed/screens/feedlist/ui/FeedListViewModel.kt",
@@ -597,7 +594,6 @@
     },
     "add-screen": {
       "path": ".agents/skills/add-screen/SKILL.md",
-      "adapter": ".claude/skills/add-screen/SKILL.md",
       "sources": [
         "core/ui/src/commonMain/kotlin/dev/shounakmulay/devpulse/core/ui/viewmodel/MviViewModel.kt",
         "feature/settings/src/commonMain/kotlin/dev/shounakmulay/devpulse/feature/settings/screens/settings/ui/SettingsViewModel.kt",
@@ -611,7 +607,6 @@
     },
     "add-feature": {
       "path": ".agents/skills/add-feature/SKILL.md",
-      "adapter": ".claude/skills/add-feature/SKILL.md",
       "sources": [
         "buildSrc/src/main/kotlin/dev/shounakmulay/devpulse/buildsrc/constants/Modules.kt",
         "composeApp/src/commonMain/kotlin/dev/shounakmulay/devpulse/di/DevPulseKoinApplication.kt",
@@ -625,7 +620,6 @@
     },
     "navigation-3": {
       "path": ".agents/skills/navigation-3/SKILL.md",
-      "adapter": ".claude/skills/navigation-3/SKILL.md",
       "sources": [
         "core/navigation/src/commonMain/kotlin/dev/shounakmulay/devpulse/core/navigation/Screen.kt",
         "feature/feed/src/commonMain/kotlin/dev/shounakmulay/devpulse/feature/feed/screens/feed/navigation/FeedScreenEntry.kt",
@@ -641,7 +635,6 @@
     },
     "change-database": {
       "path": ".agents/skills/change-database/SKILL.md",
-      "adapter": ".claude/skills/change-database/SKILL.md",
       "sources": [
         "core/data/db/src/commonMain/kotlin/dev/shounakmulay/devpulse/core/data/db/DevPulseDatabase.kt",
         "core/data/db/src/commonMain/kotlin/dev/shounakmulay/devpulse/core/data/db/transaction/DevPulseDatabaseTransactionAccessor.kt",
@@ -655,7 +648,6 @@
     },
     "change-network": {
       "path": ".agents/skills/change-network/SKILL.md",
-      "adapter": ".claude/skills/change-network/SKILL.md",
       "sources": [
         "core/network/src/commonMain/kotlin/dev/shounakmulay/devpulse/core/network/DevPulseNetworkClient.kt",
         "core/network/src/commonMain/kotlin/dev/shounakmulay/devpulse/core/network/KtorDevPulseNetworkResponse.kt",
@@ -668,7 +660,6 @@
     },
     "change-platform": {
       "path": ".agents/skills/change-platform/SKILL.md",
-      "adapter": ".claude/skills/change-platform/SKILL.md",
       "sources": [
         "composeApp/src/commonMain/kotlin/dev/shounakmulay/devpulse/startup/DevPulseStartup.kt",
         "composeApp/src/commonMain/kotlin/dev/shounakmulay/devpulse/di/DevPulseKoinApplication.kt",
@@ -680,7 +671,6 @@
     },
     "test-change": {
       "path": ".agents/skills/test-change/SKILL.md",
-      "adapter": ".claude/skills/test-change/SKILL.md",
       "sources": [
         "core/common/src/commonTest/kotlin/dev/shounakmulay/devpulse/core/common/coroutines/SafeRunCatchingTest.kt",
         "core/network/src/commonTest/kotlin/dev/shounakmulay/devpulse/core/network/DevPulseNetworkClientTest.kt",
@@ -696,102 +686,22 @@
     },
     "verify-change": {
       "path": ".agents/skills/verify-change/SKILL.md",
-      "adapter": ".claude/skills/verify-change/SKILL.md",
       "sources": [
         "core/common/src/commonTest/kotlin/dev/shounakmulay/devpulse/core/common/coroutines/SafeRunCatchingTest.kt",
         "core/network/src/commonTest/kotlin/dev/shounakmulay/devpulse/core/network/DevPulseNetworkClientTest.kt",
         "core/data/db/src/jvmTest/kotlin/dev/shounakmulay/devpulse/core/data/db/FeedDiscoveryDatabaseTest.kt",
         "core/common/src/commonMain/kotlin/dev/shounakmulay/devpulse/core/common/coroutines/DispatcherProvider.kt"
       ]
-    },
-    "ktlint-fix": {
-      "path": ".agents/skills/ktlint-fix/SKILL.md",
-      "adapter": ".claude/skills/ktlint-fix/SKILL.md",
-      "sources": []
     }
   },
   "guidance": [
     "AGENTS.md",
-    ".claude/CLAUDE.md",
-    ".gitignore",
-    ".cursor/rules/architecture.mdc",
-    ".agent/rules/architecture.md",
-    ".cursor/rules/compose-ui.mdc",
-    ".agent/rules/compose-ui.md",
-    ".cursor/rules/dependencies.mdc",
-    ".agent/rules/dependencies.md",
-    ".cursor/rules/kmp-platform.mdc",
-    ".agent/rules/kmp-platform.md",
-    ".cursor/rules/kmp-standards.mdc",
-    ".agent/rules/kmp-standards.md",
-    ".cursor/rules/unit-testing.mdc",
-    ".agent/rules/unit-testing.md",
-    ".claude/agents/kmp-explorer.md"
+    "CONTEXT-MAP.md",
+    "docs/agents/domain.md",
+    "docs/agents/issue-tracker.md",
+    "docs/agents/triage-labels.md",
+    ".gitignore"
   ],
-  "editor_adapters": {
-    ".cursor/rules/architecture.mdc": [
-      "plan-change",
-      "implement-change",
-      "change-database",
-      "change-network"
-    ],
-    ".agent/rules/architecture.md": [
-      "plan-change",
-      "implement-change",
-      "change-database",
-      "change-network"
-    ],
-    ".cursor/rules/compose-ui.mdc": [
-      "implement-change",
-      "add-screen",
-      "navigation-3",
-      "test-change"
-    ],
-    ".agent/rules/compose-ui.md": [
-      "implement-change",
-      "add-screen",
-      "navigation-3",
-      "test-change"
-    ],
-    ".cursor/rules/dependencies.mdc": [
-      "add-feature",
-      "implement-change",
-      "verify-change"
-    ],
-    ".agent/rules/dependencies.md": [
-      "add-feature",
-      "implement-change",
-      "verify-change"
-    ],
-    ".cursor/rules/kmp-platform.mdc": [
-      "change-platform",
-      "change-network",
-      "change-database"
-    ],
-    ".agent/rules/kmp-platform.md": [
-      "change-platform",
-      "change-network",
-      "change-database"
-    ],
-    ".cursor/rules/kmp-standards.mdc": [
-      "implement-change",
-      "test-change",
-      "verify-change"
-    ],
-    ".agent/rules/kmp-standards.md": [
-      "implement-change",
-      "test-change",
-      "verify-change"
-    ],
-    ".cursor/rules/unit-testing.mdc": [
-      "test-change",
-      "verify-change"
-    ],
-    ".agent/rules/unit-testing.md": [
-      "test-change",
-      "verify-change"
-    ]
-  },
   "excluded_modules": [
     ":bridge:readability"
   ]

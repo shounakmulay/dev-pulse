@@ -138,15 +138,13 @@ class VerificationTest(unittest.TestCase):
             self.write(path, 'fixture')
         self.write('settings.gradle.kts', 'include(":core")')
         self.write('.agents/skills/verify-change/SKILL.md', '---\nname: verify-change\ndescription: Use when verifying.\n---\n')
-        self.write('.claude/skills/verify-change/SKILL.md', '---\nname: verify-change\ndescription: Use when verifying.\n---\n../../../.agents/skills/verify-change/SKILL.md\n')
         self.write('AGENTS.md', 'Read verify-change.\n')
-        self.write('.claude/CLAUDE.md', '@../AGENTS.md\n')
         registry = {'version': 1, 'modules': {':core': {'path': 'core', 'dependencies': [], 'tasks': ['jvmTest']}},
                     'configuration': {p: hashlib.sha256((self.root / p).read_bytes()).hexdigest() for p in paths},
                     'references': {'skill': '.agents/skills/verify-change/SKILL.md'},
                     'workflows': {'verify-change': {'path': '.agents/skills/verify-change/SKILL.md',
-                                                  'adapter': '.claude/skills/verify-change/SKILL.md', 'sources': []}},
-                    'guidance': ['AGENTS.md', '.claude/CLAUDE.md'], 'editor_adapters': {},
+                                                  'sources': []}},
+                    'guidance': ['AGENTS.md'],
                     'gradle_options': ['--offline'], 'timeout_seconds': 3}
         self.write('scripts/verification.json', json.dumps(registry))
         return registry
@@ -201,15 +199,11 @@ class VerificationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Broken guidance link'):
             verify.check_guidance(self.root, registry)
 
-    def test_adapter_metadata_and_target_drift_are_rejected(self):
+    def test_skill_identity_drift_is_rejected(self):
         registry = self.prepare_registry()
-        path = self.root / registry['workflows']['verify-change']['adapter']
-        original = path.read_text()
-        path.write_text(original.replace('Use when verifying.', 'Use when testing.'))
-        with self.assertRaisesRegex(ValueError, 'Adapter metadata drift'):
-            verify.check_guidance(self.root, registry)
-        path.write_text(original.replace('../../../.agents', '../../../missing'))
-        with self.assertRaisesRegex(ValueError, 'Adapter routing drift'):
+        path = self.root / registry['workflows']['verify-change']['path']
+        path.write_text(path.read_text().replace('name: verify-change', 'name: different-skill'))
+        with self.assertRaisesRegex(ValueError, 'Skill identity drift'):
             verify.check_guidance(self.root, registry)
 
     def test_missing_root_route_or_source_is_rejected(self):

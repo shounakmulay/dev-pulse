@@ -49,8 +49,8 @@ def select_modules(registry, paths, all_scopes):
         matches = [m for m, v in modules.items() if path.startswith(v['path'] + '/')]
         if matches:
             selected.update(matches)
-        elif not (path.startswith(('docs/', '.agents/', '.claude/', '.cursor/', '.agent/'))
-                  or path in ('AGENTS.md', 'CLAUDE.md', 'README.md', 'CONTEXT.md')):
+        elif not (path.startswith(('docs/', '.agents/', '.codex/'))
+                  or path in ('AGENTS.md', 'README.md', 'CONTEXT.md', 'CONTEXT-MAP.md')):
             selected.update(modules)
     while True:
         consumers = {m for m, v in modules.items() if selected.intersection(v['dependencies'])}
@@ -126,15 +126,9 @@ def check_guidance(root, registry):
         raise ValueError('Root instructions exceed 60 lines')
     for name, workflow in registry['workflows'].items():
         canonical = root / workflow['path']
-        adapter = root / workflow['adapter']
         if skill_metadata(canonical)['name'] != name:
             raise ValueError('Skill identity drift: ' + name)
-        if skill_metadata(adapter) != skill_metadata(canonical):
-            raise ValueError('Adapter metadata drift: ' + name)
-        expected = '../../../' + workflow['path']
-        if expected not in adapter.read_text() or (adapter.parent / expected).resolve() != canonical.resolve():
-            raise ValueError('Adapter routing drift: ' + name)
-        if name != 'ktlint-fix' and name not in instructions:
+        if name not in instructions:
             raise ValueError('Missing root workflow route: ' + name)
         for source in workflow['sources']:
             if not (root / source).is_file():
@@ -144,14 +138,6 @@ def check_guidance(root, registry):
         if not (root / path).is_file():
             raise ValueError('Missing guidance: ' + path)
         check_links(root / path)
-    claude = (root / '.claude/CLAUDE.md').read_text()
-    if claude.strip() != '@../AGENTS.md':
-        raise ValueError('Claude root guidance must import the canonical AGENTS.md')
-    for path, names in registry['editor_adapters'].items():
-        text = (root / path).read_text()
-        for name in names:
-            if '../../' + registry['workflows'][name]['path'] not in text:
-                raise ValueError('Editor adapter routing drift: ' + path + ' -> ' + name)
     ignored = subprocess.run(['git', '-C', str(root), 'check-ignore', '--'] +
                              [item['path'] for item in registry['workflows'].values()],
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
