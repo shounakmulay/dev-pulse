@@ -103,7 +103,7 @@ internal fun BoxScope.PostDetailFloatingToolbar(
                                     ),
                                     interactionSource = interactionSources[index],
                                     modifier = Modifier.fillMaxWidth(),
-                                    variant = DPIconButtonVariant.Secondary
+                                    variant = DPIconButtonVariant.Secondary,
                                 )
                             }
                         },
