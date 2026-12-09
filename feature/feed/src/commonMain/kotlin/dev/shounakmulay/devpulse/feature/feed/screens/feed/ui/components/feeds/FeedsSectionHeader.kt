@@ -17,29 +17,33 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun FeedsSectionHeader(
-    viewAllEnabled: Boolean,
+    showImport: Boolean,
+    showViewAll: Boolean,
     onNavigateToAddFeed: () -> Unit,
-    onNavigateToFeedList: () -> Unit
+    onNavigateToFeedList: () -> Unit,
 ) {
     DPSectionDivider(
-        title = stringResource(stringRes.add_feed_feeds)
+        title = stringResource(stringRes.add_feed_feeds),
     ) {
-        DPButton(
-            text = stringResource(stringRes.add_feed_action_import),
-            variant = DPButtonVariant.Secondary,
-            style = DPButtonStyle.Text,
-            leadingIcon = DPIcons.Add,
-            size = DPSize.Small,
-            onClick = onNavigateToAddFeed
-        )
-        DPButton(
-            enabled = viewAllEnabled,
-            text = stringResource(stringRes.view_all),
-            variant = DPButtonVariant.Secondary,
-            style = DPButtonStyle.Text,
-            size = DPSize.Small,
-            onClick = onNavigateToFeedList
-        )
+        if (showImport) {
+            DPButton(
+                text = stringResource(stringRes.add_feed_action_import),
+                variant = DPButtonVariant.Secondary,
+                style = DPButtonStyle.Text,
+                leadingIcon = DPIcons.Add,
+                size = DPSize.Small,
+                onClick = onNavigateToAddFeed,
+            )
+        }
+        if (showViewAll) {
+            DPButton(
+                text = stringResource(stringRes.view_all),
+                variant = DPButtonVariant.Secondary,
+                style = DPButtonStyle.Text,
+                size = DPSize.Small,
+                onClick = onNavigateToFeedList,
+            )
+        }
     }
 }
 
@@ -47,6 +51,6 @@ internal fun FeedsSectionHeader(
 @Composable
 private fun FeedsSectionHeaderPreview() {
     Preview {
-        FeedsSectionHeader(viewAllEnabled = true, onNavigateToAddFeed = {}, onNavigateToFeedList = {})
+        FeedsSectionHeader(showImport = true, showViewAll = true, onNavigateToAddFeed = {}, onNavigateToFeedList = {})
     }
 }

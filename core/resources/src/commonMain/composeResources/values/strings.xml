@@ -48,6 +48,7 @@
     <string name="feed_search_result">Search Item %1$d</string>
     <string name="feed_search_back">Close search</string>
     <string name="feed_empty_imported">No feeds imported yet.</string>
+    <string name="feed_home_browse_feeds">Browse feeds</string>
     <string name="view_all">View All</string>
     <string name="feed_detail_title">Detail %1$d</string>
     <string name="feed_detail_articles_empty">No articles in this feed</string>

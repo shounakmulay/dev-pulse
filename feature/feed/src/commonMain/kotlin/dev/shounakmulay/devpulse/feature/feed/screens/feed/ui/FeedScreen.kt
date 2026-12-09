@@ -10,13 +10,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.shounakmulay.devpulse.core.designsystem.components.DPIconButton
 import dev.shounakmulay.devpulse.core.designsystem.components.DPIconButtonVariant
 import dev.shounakmulay.devpulse.core.designsystem.icon.DPIcons
@@ -93,8 +91,6 @@ fun FeedScreen(
             onConfirm = { viewModel.onEvent(FeedScreenEvent.ConfirmDelete) },
             onDismissRequest = { viewModel.onEvent(FeedScreenEvent.DismissDelete) },
         )
-        val pinnedAndRecentFeeds by viewModel.pinnedAndRecentFeeds.collectAsStateWithLifecycle()
-        val recentArticles by viewModel.recentArticles.collectAsStateWithLifecycle()
         val listState = rememberLazyListState()
 
         OnTabReselect(navigator = navigator, tab = Tabs.Feed) {
@@ -120,8 +116,9 @@ fun FeedScreen(
                 }
             }
             feedsSection(
-                pinnedAndRecentFeeds = pinnedAndRecentFeeds,
-                isFeedLoading = state.isFeedLoading,
+                section = state.feeds,
+                showHeaderImport = state.showHeaderImport,
+                onRetry = { viewModel.onEvent(FeedScreenEvent.RetryFeeds) },
                 selectedOptions = (state.feedOptions as? FeedOptionsState.Open)?.target,
                 onDismissOptions = { viewModel.onEvent(FeedScreenEvent.HideFeedOptions(it)) },
                 onOptionSelected = { feedId, option ->
@@ -135,30 +132,32 @@ fun FeedScreen(
                 },
             )
 
-            postsSection(
-                onOpenInBrowser = {
-                    viewModel.onEvent(FeedScreenEvent.OpenInBrowser(it))
-                },
-                onReadChanged = { id, isRead ->
-                    viewModel.onEvent(FeedScreenEvent.SetPostRead(id, isRead))
-                },
-                articles = recentArticles,
-                isLoading = state.isArticlesLoading,
-                onPostClick = {
-                    navigator.navigate(Screen.Tabs.Feed.PostDetail(id = it.id, feedId = it.feed.id), onRootStack = true)
-                },
-                onBookmarkChanged = { post, bookmarked ->
-                    viewModel.onEvent(
-                        FeedScreenEvent.OnPostBookmarkChanged(
-                            postId = post.id,
-                            bookmarked = bookmarked,
-                        ),
-                    )
-                },
-                onViewAll = {
-                    navigator.navigate(PostList(PostList.PostListLaunchData.All))
-                },
-            )
+            if (state.showArticles) {
+                postsSection(
+                    onOpenInBrowser = {
+                        viewModel.onEvent(FeedScreenEvent.OpenInBrowser(it))
+                    },
+                    onReadChanged = { id, isRead ->
+                        viewModel.onEvent(FeedScreenEvent.SetPostRead(id, isRead))
+                    },
+                    section = state.articles,
+                    onRetry = { viewModel.onEvent(FeedScreenEvent.RetryArticles) },
+                    onPostClick = {
+                        navigator.navigate(Screen.Tabs.Feed.PostDetail(id = it.id, feedId = it.feed.id), onRootStack = true)
+                    },
+                    onBookmarkChanged = { post, bookmarked ->
+                        viewModel.onEvent(
+                            FeedScreenEvent.OnPostBookmarkChanged(
+                                postId = post.id,
+                                bookmarked = bookmarked,
+                            ),
+                        )
+                    },
+                    onViewAll = {
+                        navigator.navigate(PostList(PostList.PostListLaunchData.All))
+                    },
+                )
+            }
         }
     }
 }

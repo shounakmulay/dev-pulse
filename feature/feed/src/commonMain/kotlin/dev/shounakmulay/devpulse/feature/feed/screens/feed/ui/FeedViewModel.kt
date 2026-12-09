@@ -20,10 +20,13 @@ import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedInteractor
 import dev.shounakmulay.devpulse.feature.feed.interactor.post.PostInteractor
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeed
 import devpulse.core.resources.generated.resources.telemetry_error
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 import org.orbitmvi.orbit.syntax.Syntax
@@ -67,35 +70,35 @@ class FeedViewModel(
 
     override fun createStateSerializer() = FeedScreenState.serializer()
 
-    val pinnedAndRecentFeeds = feedInteractor
-        .getPinnedAndRecentsUIFeedFlow()
-        .onEach {
-            setState {
-                copy(
-                    isFeedLoading = false,
-                )
-            }
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly,
-            initialValue = persistentListOf(),
-        )
+    private val feedReadAttempt = MutableStateFlow(0)
+    private val articleReadAttempt = MutableStateFlow(0)
 
-    val recentArticles = postInteractor
-        .getRecentArticlesFlow()
-        .onEach {
-            setState {
-                copy(
-                    isArticlesLoading = false,
-                )
-            }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun bindStateSources(stateSubscriptionScope: CoroutineScope) {
+        feedReadAttempt
+            .flatMapLatest { feedInteractor.observePinnedAndRecentFeeds() }
+            .onEach { result -> setState { copy(feeds = feeds.withResult(result)) } }
+            .launchIn(stateSubscriptionScope)
+
+        articleReadAttempt
+            .flatMapLatest { postInteractor.observeRecentArticles() }
+            .onEach { result -> setState { copy(articles = articles.withResult(result)) } }
+            .launchIn(stateSubscriptionScope)
+    }
+
+    private fun retryFeeds() = intent {
+        if (state.feeds.status == FeedHomeReadStatus.Failed) {
+            setState { copy(feeds = feeds.copy(status = FeedHomeReadStatus.Pending)) }
+            feedReadAttempt.update { it + 1 }
         }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly,
-            initialValue = persistentListOf(),
-        )
+    }
+
+    private fun retryArticles() = intent {
+        if (state.articles.status == FeedHomeReadStatus.Failed) {
+            setState { copy(articles = articles.copy(status = FeedHomeReadStatus.Pending)) }
+            articleReadAttempt.update { it + 1 }
+        }
+    }
 
     private fun setPostRead(postId: UUID, isRead: Boolean) {
         intent {
@@ -112,6 +115,10 @@ class FeedViewModel(
             is FeedScreenEvent.SetAnalyticsEnabled -> setAnalyticsEnabled(event)
 
             is FeedScreenEvent.SetPostRead -> setPostRead(event.postId, event.isRead)
+
+            FeedScreenEvent.RetryFeeds -> retryFeeds()
+
+            FeedScreenEvent.RetryArticles -> retryArticles()
 
             FeedScreenEvent.ConfirmDelete -> confirmDelete()
 
