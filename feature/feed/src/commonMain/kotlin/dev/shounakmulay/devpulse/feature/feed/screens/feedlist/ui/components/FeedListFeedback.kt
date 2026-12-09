@@ -1,13 +1,13 @@
 package dev.shounakmulay.devpulse.feature.feed.screens.feedlist.ui.components
 
 import androidx.compose.runtime.Composable
-import androidx.paging.LoadState
 import androidx.paging.LoadStates
 import dev.shounakmulay.devpulse.core.designsystem.components.DPContentFeedback
 import dev.shounakmulay.devpulse.core.designsystem.components.DPFeedbackAction
 import dev.shounakmulay.devpulse.core.designsystem.components.DPFeedbackRetryRow
 import dev.shounakmulay.devpulse.core.designsystem.icon.DPIcons
 import dev.shounakmulay.devpulse.core.resources.stringRes
+import dev.shounakmulay.devpulse.feature.feed.components.paging.pagingReadFailure
 import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedListEmpty
 import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedListPageItem
 import devpulse.core.resources.generated.resources.add_feed_action_import
@@ -30,13 +30,12 @@ internal data class FeedListFeedback(
 
 internal fun feedListFeedback(items: List<FeedListPageItem>, loadStates: LoadStates?): FeedListFeedback {
     val first = items.firstOrNull()
-    val hasRows = first is FeedListPageItem.Feed
-    val refreshFailed = loadStates?.refresh is LoadState.Error
+    val failure = pagingReadFailure(hasRows = first is FeedListPageItem.Feed, loadStates = loadStates)
     return FeedListFeedback(
-        empty = (first as? FeedListPageItem.Empty)?.kind.takeUnless { refreshFailed },
-        initialReadFailed = refreshFailed && !hasRows,
-        retryAtTop = hasRows && (refreshFailed || loadStates?.prepend is LoadState.Error),
-        retryAtEnd = hasRows && loadStates?.append is LoadState.Error,
+        empty = (first as? FeedListPageItem.Empty)?.kind.takeUnless { failure.initialReadFailed },
+        initialReadFailed = failure.initialReadFailed,
+        retryAtTop = failure.retryAtTop,
+        retryAtEnd = failure.retryAtEnd,
     )
 }
 
