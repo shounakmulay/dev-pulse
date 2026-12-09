@@ -30,6 +30,8 @@ import dev.shounakmulay.devpulse.core.data.feed.mapper.RssPostQueryMapper
 import dev.shounakmulay.devpulse.core.data.feed.mapper.UuidMapper
 import dev.shounakmulay.devpulse.core.data.feed.parser.html.ArticleFtsContentParser
 import dev.shounakmulay.devpulse.core.domain.models.common.UUID
+import dev.shounakmulay.devpulse.core.domain.models.post.RssFeedPostContentType
+import dev.shounakmulay.devpulse.core.domain.models.post.RssParsedPostContent
 import dev.shounakmulay.devpulse.core.network.DevPulseNetworkClient
 import dev.shounakmulay.devpulse.core.network.DevPulseNetworkResponse
 import dev.shounakmulay.devpulse.core.network.DevPulseUrlHelper
@@ -40,6 +42,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
+import kotlin.reflect.KClass
+import kotlin.reflect.KType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -107,11 +111,33 @@ class PostRepositoryReadStateTest {
         assertNull(fixture.state.row)
     }
 
+    @Test
+    fun `Given no publisher link When requesting extracted content Then no body is available`() = runTest {
+        val repository = Fixture().repository
+
+        assertEquals(
+            RssParsedPostContent(html = null, markdown = null),
+            repository.fetchPostContentUseCase(UUID(PostId.value), RssFeedPostContentType.MARKDOWN),
+        )
+    }
+
+    @Test
+    fun `Given a failed publisher response When requesting extracted content Then the read fails`() = runTest {
+        val repository = Fixture(publisherUrl = "https://example.com/article", network = UnavailablePublisher).repository
+
+        val failure = assertFailsWith<IllegalStateException> {
+            repository.fetchPostContentUseCase(UUID(PostId.value), RssFeedPostContentType.MARKDOWN)
+        }
+        assertEquals("Publisher page returned HTTP 404", failure.message)
+    }
+
     private class Fixture(
         parentExists: Boolean = true,
         row: LocalRssPostUserState? = null,
+        publisherUrl: String? = null,
+        network: DevPulseNetworkClient = UnusedNetwork,
     ) {
-        val posts = Posts(parentExists)
+        val posts = Posts(parentExists, publisherUrl)
         val state = UserState(row) { posts.parentExists }
         val repository = PostRepositoryImpl(
             articleExtractor = ArticleExtractor(),
@@ -126,7 +152,7 @@ class PostRepositoryReadStateTest {
             rssPostContentMapper = RssPostContentMapper(UuidMapper()),
             uuidMapper = UuidMapper(),
             dispatcherProvider = DispatchersForTest,
-            devPulseNetworkClient = UnusedNetwork,
+            devPulseNetworkClient = network,
             devPulseUrlHelper = UnusedUrls,
             markdownConverter = UnusedMarkdown,
             transactionAccessor = Transactions,
@@ -155,8 +181,8 @@ class PostRepositoryReadStateTest {
         }
     }
 
-    private class Posts(var parentExists: Boolean) : FeedPostDao {
-        override suspend fun getPost(id: LocalUUID): LocalRssContentFeedPost? = if (parentExists && id == PostId) post else null
+    private class Posts(var parentExists: Boolean, private val publisherUrl: String?) : FeedPostDao {
+        override suspend fun getPost(id: LocalUUID): LocalRssContentFeedPost? = if (parentExists && id == PostId) post.copy(link = publisherUrl) else null
         override suspend fun upsertPost(post: LocalRssContentFeedPost) = error("Unused")
         override suspend fun upsertPosts(posts: List<LocalRssContentFeedPost>) = error("Unused")
         override suspend fun deletePosts(posts: List<LocalRssContentFeedPost>) = error("Unused")
@@ -208,6 +234,15 @@ class PostRepositoryReadStateTest {
 
     private object UnusedNetwork : DevPulseNetworkClient {
         override suspend fun get(url: String, headers: Map<String, String>): DevPulseNetworkResponse = error("Unused")
+    }
+
+    private object UnavailablePublisher : DevPulseNetworkClient {
+        override suspend fun get(url: String, headers: Map<String, String>) = object : DevPulseNetworkResponse {
+            override val status = 404
+            override fun header(name: String): String? = error("Headers should not be needed for a failed response")
+            override suspend fun bodyAsText(): String = error("The error page must not be parsed as article text")
+            override suspend fun <T> body(type: KClass<*>, kotlinType: KType): T = error("Unused")
+        }
     }
 
     private object UnusedUrls : DevPulseUrlHelper {
