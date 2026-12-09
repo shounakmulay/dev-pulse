@@ -57,8 +57,11 @@ class PostRepositoryImpl(
     private val markdownConverter: HtmlToMarkdownConverter,
     private val transactionAccessor: DevPulseDatabaseTransactionAccessor,
 ) : PostRepository {
-    override fun getPost(id: UUID): Flow<RssPostWithFeedIdentityAndSearch> = feedPostDao.observePost(uuidMapper.fromUuid(id)).map { post ->
-        post.toRssPostWithFeedIdentity()
+    override fun getPost(id: UUID): Flow<RssPostWithFeedIdentityAndSearch> {
+        val postFlow = feedPostDao.observePost(uuidMapper.fromUuid(id))
+        return postFlow.map { post ->
+            post.toRssPostWithFeedIdentity()
+        }
     }
 
     override suspend fun upsertPosts(posts: List<RssFeedPost>) {
@@ -84,9 +87,12 @@ class PostRepositoryImpl(
             }
     }
 
-    override fun observeRecentPosts(maxCount: Int): Flow<List<RssPostWithFeedIdentityAndSearch>> = feedPostDao.observeRecentPosts(maxCount).map {
-        it.map { post ->
-            post.toRssPostWithFeedIdentity()
+    override fun observeRecentPosts(maxCount: Int): Flow<List<RssPostWithFeedIdentityAndSearch>> {
+        val recentPosts = feedPostDao.observeRecentPosts(maxCount)
+        return recentPosts.map {
+            it.map { post ->
+                post.toRssPostWithFeedIdentity()
+            }
         }
     }
 
@@ -219,28 +225,34 @@ class PostRepositoryImpl(
         )
     }
 
-    override suspend fun getLatestPostPublishedTimeForFeed(feedId: UUID): Long? = feedPostDao.getLatestPostPublishedTimeForFeed(uuidMapper.fromUuid(feedId))
+    override suspend fun getLatestPostPublishedTimeForFeed(feedId: UUID): Long? {
+        val localId = uuidMapper.fromUuid(feedId)
+        return feedPostDao.getLatestPostPublishedTimeForFeed(localId)
+    }
 
     private suspend fun convertToMarkdownString(html: String): String? {
         val markdown = markdownConverter.convert(html)
         return markdown
     }
 
-    private fun LocalRssPostWithFeedAndSearch.toRssPostWithFeedIdentity(): RssPostWithFeedIdentityAndSearch = rssPostMapper.toRssPostWithFeedIdentity(
-        post = rssPostMapper.toRssFeedPost(post),
-        identity = rssFeedMapper.toRssIdentity(feed),
-    ).copy(
-        postState = PostUserState(
-            isRead = postState.isRead,
-            bookmarked = postState.bookmarked,
-        ),
-        feedState = FeedUserState(pinned = feedState.pinned, lastOpenedAt = feedState.lastOpenedAt),
-        search = search?.let {
-            RssPostSearchHighlights(
-                highlightedTitle = it.highlightedTitle,
-                highlightedDescription = it.highlightedDescription,
-                highlightedContent = it.highlightedContent,
-            )
-        },
-    )
+    private fun LocalRssPostWithFeedAndSearch.toRssPostWithFeedIdentity(): RssPostWithFeedIdentityAndSearch {
+        val postWithFeed = rssPostMapper.toRssPostWithFeedIdentity(
+            post = rssPostMapper.toRssFeedPost(post),
+            identity = rssFeedMapper.toRssIdentity(feed),
+        )
+        return postWithFeed.copy(
+            postState = PostUserState(
+                isRead = postState.isRead,
+                bookmarked = postState.bookmarked,
+            ),
+            feedState = FeedUserState(pinned = feedState.pinned, lastOpenedAt = feedState.lastOpenedAt),
+            search = search?.let {
+                RssPostSearchHighlights(
+                    highlightedTitle = it.highlightedTitle,
+                    highlightedDescription = it.highlightedDescription,
+                    highlightedContent = it.highlightedContent,
+                )
+            },
+        )
+    }
 }

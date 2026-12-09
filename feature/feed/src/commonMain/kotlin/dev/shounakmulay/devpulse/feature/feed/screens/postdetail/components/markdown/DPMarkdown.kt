@@ -24,6 +24,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import com.mikepenz.markdown.annotator.annotatorSettings
 import com.mikepenz.markdown.compose.MarkdownElement
+import com.mikepenz.markdown.compose.components.CurrentComponentsBridge
+import com.mikepenz.markdown.compose.components.MarkdownComponent
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeBlock
 import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeFence
@@ -40,7 +42,6 @@ import dev.shounakmulay.devpulse.core.designsystem.theme.monoFontFamily
 import dev.shounakmulay.devpulse.core.ui.content.ContentTextContainer
 import dev.snipme.highlights.Highlights
 import dev.snipme.highlights.model.SyntaxThemes
-import org.intellij.markdown.MarkdownElementTypes
 
 @Composable
 internal fun DPMarkdownContent(
@@ -59,7 +60,16 @@ internal fun DPMarkdownContent(
     }
     val components = remember(onImageClick, readableTextModifier) {
         markdownComponents(
-            codeBlock = {
+            text = trackReadableText(readableTextModifier, CurrentComponentsBridge.text),
+            heading1 = trackReadableText(readableTextModifier, CurrentComponentsBridge.heading1),
+            heading2 = trackReadableText(readableTextModifier, CurrentComponentsBridge.heading2),
+            heading3 = trackReadableText(readableTextModifier, CurrentComponentsBridge.heading3),
+            heading4 = trackReadableText(readableTextModifier, CurrentComponentsBridge.heading4),
+            heading5 = trackReadableText(readableTextModifier, CurrentComponentsBridge.heading5),
+            heading6 = trackReadableText(readableTextModifier, CurrentComponentsBridge.heading6),
+            setextHeading1 = trackReadableText(readableTextModifier, CurrentComponentsBridge.setextHeading1),
+            setextHeading2 = trackReadableText(readableTextModifier, CurrentComponentsBridge.setextHeading2),
+            codeBlock = trackReadableText(readableTextModifier) {
                 val darkTheme = LocalDPDarkTheme.current
                 MarkdownHighlightedCodeBlock(
                     content = it.content,
@@ -72,7 +82,7 @@ internal fun DPMarkdownContent(
                     showHeader = true,
                 )
             },
-            table = { model ->
+            table = trackReadableText(readableTextModifier) { model ->
                 MarkdownTable(
                     content = model.content,
                     node = model.node,
@@ -102,7 +112,7 @@ internal fun DPMarkdownContent(
                     },
                 )
             },
-            codeFence = {
+            codeFence = trackReadableText(readableTextModifier) {
                 val darkTheme = LocalDPDarkTheme.current
                 MarkdownHighlightedCodeFence(
                     content = it.content,
@@ -171,14 +181,7 @@ internal fun DPMarkdownContent(
                             key = { node -> node.startOffset },
                             contentType = { node -> node.type },
                         ) { node ->
-                            val textVisibility = if (
-                                node.type != MarkdownElementTypes.PARAGRAPH && node.hasReadableText(state.content)
-                            ) {
-                                readableTextModifier
-                            } else {
-                                Modifier
-                            }
-                            Box(modifier = Modifier.padding(horizontal = LocalDPSpacing.current.lg).then(textVisibility)) {
+                            Box(modifier = Modifier.padding(horizontal = LocalDPSpacing.current.lg)) {
                                 MarkdownElement(
                                     node = node,
                                     components = components,
@@ -191,5 +194,18 @@ internal fun DPMarkdownContent(
                 },
             )
         }
+    }
+}
+
+private fun trackReadableText(
+    modifier: Modifier,
+    component: MarkdownComponent,
+): MarkdownComponent = { model ->
+    if (model.node.hasReadableText(model.content)) {
+        Box(modifier = modifier) {
+            component(model)
+        }
+    } else {
+        component(model)
     }
 }
