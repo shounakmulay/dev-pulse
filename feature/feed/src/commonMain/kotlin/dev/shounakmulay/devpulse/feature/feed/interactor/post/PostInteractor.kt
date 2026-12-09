@@ -106,14 +106,9 @@ class PostInteractor(
     fun getPostsWithFilterAndSort(
         filerAndSortFlow: Flow<Pair<RssPostSort?, List<RssPostFilter>>>,
     ): Flow<PagingData<UIFeedPost>> = filerAndSortFlow.flatMapLatest { (sort, filters) ->
-        getPaginatedFeedPostsUseCase(
-            filters = filters,
-            sort = sort ?: RssPostSort.PublishedNewest,
-        ).map { pagingData ->
-            pagingData.map {
-                toUIFeedPost(it)
-            }
-        }.flowOn(dispatcherProvider.defaultDispatcher)
+        getPaginatedFeedPostsUseCase(filters, sort ?: RssPostSort.PublishedNewest)
+            .map { pagingData -> pagingData.map(::toUIFeedPost) }
+            .flowOn(dispatcherProvider.defaultDispatcher)
     }
 
     fun toUIFeedPost(postWithFeedIdentity: RssPostWithFeedIdentityAndSearch): UIFeedPost {

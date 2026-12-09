@@ -22,12 +22,15 @@ import devpulse.core.resources.generated.resources.feeds_count
 @OptIn(ExperimentalMaterial3Api::class)
 internal fun LazyItemScope.FeedIdFilter(
     filter: RssPostFilter.FeedIds,
-    onFilterUpdated: (RssPostFilter) -> Unit
+    onFilterUpdated: (RssPostFilter) -> Unit,
+    enabled: Boolean = true,
 ) {
     val feedListBottomSheetController = rememberDPModalBottomSheetController(
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     )
-    FeedFilterFeedsBottomSheet(feedListBottomSheetController, filter, onFilterUpdated)
+    if (enabled) {
+        FeedFilterFeedsBottomSheet(feedListBottomSheetController, filter, onFilterUpdated)
+    }
 
     val label = remember(filter) {
         if (filter.values.isEmpty()) {
@@ -35,15 +38,16 @@ internal fun LazyItemScope.FeedIdFilter(
         } else {
             TextResource.fromStringResWithArgs(
                 stringRes.feeds_count,
-                filter.values.size.toString()
+                filter.values.size.toString(),
             )
         }
     }
     OptionChip(
         modifier = Modifier.animateItem(),
         selected = filter.values.isNotEmpty(),
+        enabled = enabled,
         onClick = { feedListBottomSheetController.show() },
-        label = label.asString()
+        label = label.asString(),
     )
 }
 

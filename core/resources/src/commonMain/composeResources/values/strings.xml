@@ -111,6 +111,12 @@
     <string name="post_detail_article">Content extracted from the website</string>
     <string name="appearance">Appearance</string>
     <string name="post_search">Search posts</string>
+    <string name="feed_action_add_a_feed">Add a feed</string>
+    <string name="article_list_empty">No articles yet</string>
+    <string name="article_list_search_empty">No articles match your search</string>
+    <string name="article_list_filters_empty">No articles match your filters</string>
+    <string name="article_list_load_failed">Could not load articles</string>
+    <string name="article_list_more_failed">Could not load more articles</string>
     <string name="post_search_minimum_length">Enter at least 3 characters</string>
     <string name="post_search_error">Unable to search posts. Try again.</string>
     <string name="data_and_sync">Data &amp; Sync</string>

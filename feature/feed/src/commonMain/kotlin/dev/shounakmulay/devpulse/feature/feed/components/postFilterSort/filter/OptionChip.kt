@@ -21,23 +21,25 @@ internal fun LazyItemScope.OptionChip(
     selected: Boolean,
     onClick: () -> Unit,
     label: String,
+    enabled: Boolean = true,
 ) {
     FilterChip(
         modifier = modifier.animateItem(),
         colors = FilterChipDefaults.elevatedFilterChipColors(),
         selected = selected,
+        enabled = enabled,
         shape = MaterialTheme.shapes.large,
         trailingIcon = {
             Icon(
                 Icons.Default.KeyboardArrowDown,
-                contentDescription = ""
+                contentDescription = "",
             )
         },
         onClick = onClick,
         label = {
             DPTextView(
                 text = label,
-                variant = DPTextViewVariant.LabelMedium
+                variant = DPTextViewVariant.LabelMedium,
             )
         },
     )

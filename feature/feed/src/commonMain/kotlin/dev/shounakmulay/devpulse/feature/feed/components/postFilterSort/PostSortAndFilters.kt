@@ -25,29 +25,17 @@ import org.orbitmvi.orbit.compose.collectAsState
 internal fun PostSortAndFilters(
     viewModel: PostSortAndFilterViewModel,
     modifier: Modifier = Modifier,
-    sortEnabled: Boolean = true,
-    onSortAndFilterDataChanged: () -> Unit,
+    controlsEnabled: Boolean = true,
 ) {
     val state by viewModel.collectAsState()
 
     PostSortAndFilters(
         modifier = modifier,
         state = state,
-        sortEnabled = sortEnabled,
-        onSortUpdated = {
-            if (sortEnabled) {
-                viewModel.onEvent(PostSortAndFilterEvent.OnSortUpdated(it))
-                onSortAndFilterDataChanged()
-            }
-        },
-        onFilterUpdated = {
-            viewModel.onEvent(PostSortAndFilterEvent.OnFilterUpdated(it))
-            onSortAndFilterDataChanged()
-        },
-        clearFilters = {
-            viewModel.onEvent(PostSortAndFilterEvent.OnClearFilters)
-            onSortAndFilterDataChanged()
-        }
+        controlsEnabled = controlsEnabled,
+        onSortUpdated = { viewModel.onEvent(PostSortAndFilterEvent.OnSortUpdated(it)) },
+        onFilterUpdated = { viewModel.onEvent(PostSortAndFilterEvent.OnFilterUpdated(it)) },
+        clearFilters = { viewModel.onEvent(PostSortAndFilterEvent.OnClearFilters) },
     )
 }
 
@@ -55,10 +43,10 @@ internal fun PostSortAndFilters(
 internal fun PostSortAndFilters(
     modifier: Modifier = Modifier,
     state: PostSortAndFilterState,
-    sortEnabled: Boolean = true,
+    controlsEnabled: Boolean = true,
     onSortUpdated: (UIPostSort) -> Unit,
     onFilterUpdated: (RssPostFilter) -> Unit,
-    clearFilters: () -> Unit
+    clearFilters: () -> Unit,
 ) {
     val lazyRowState = rememberLazyListState()
     val surfaceColor = MaterialTheme.colorScheme.surface
@@ -70,22 +58,21 @@ internal fun PostSortAndFilters(
                 0.50f to surfaceColor.copy(alpha = 0.75f),
                 0.75f to surfaceColor.copy(alpha = 0.5f),
                 1f to surfaceColor.copy(alpha = 0.25f),
-            )
+            ),
         ),
         state = lazyRowState,
         contentPadding = PaddingValues(
             horizontal = LocalDPSpacing.current.md,
         ),
         horizontalArrangement = Arrangement.spacedBy(LocalDPSpacing.current.sm),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        sortItem(sortValues = state.sortValues, onSortUpdated = onSortUpdated, enabled = sortEnabled)
+        sortItem(sortValues = state.sortValues, onSortUpdated = onSortUpdated, enabled = controlsEnabled)
         filterItems(
             filters = state.filters,
-            onFilterUpdated = {
-                onFilterUpdated(it)
-            },
-            clearFilters = clearFilters
+            onFilterUpdated = onFilterUpdated,
+            clearFilters = clearFilters,
+            enabled = controlsEnabled,
         )
     }
 }
