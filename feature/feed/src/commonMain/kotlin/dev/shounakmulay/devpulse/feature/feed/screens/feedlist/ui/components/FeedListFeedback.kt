@@ -9,7 +9,6 @@ import dev.shounakmulay.devpulse.core.designsystem.icon.DPIcons
 import dev.shounakmulay.devpulse.core.resources.stringRes
 import dev.shounakmulay.devpulse.feature.feed.components.paging.isPagingReadCompleteAndEmpty
 import dev.shounakmulay.devpulse.feature.feed.components.paging.pagingReadFailure
-import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedListSource
 import devpulse.core.resources.generated.resources.add_feed_action_import
 import devpulse.core.resources.generated.resources.feed_list_empty
 import devpulse.core.resources.generated.resources.feed_list_load_error
@@ -22,12 +21,6 @@ import devpulse.core.resources.generated.resources.retry
 import org.jetbrains.compose.resources.stringResource
 
 internal enum class FeedListEmpty { All, Pinned, Search }
-
-internal fun FeedListSource.emptyKind(): FeedListEmpty = when (this) {
-    FeedListSource.All -> FeedListEmpty.All
-    FeedListSource.Pinned -> FeedListEmpty.Pinned
-    is FeedListSource.Search -> FeedListEmpty.Search
-}
 
 internal data class FeedListFeedback(
     val empty: FeedListEmpty?,
