@@ -158,10 +158,14 @@
     <string name="discovery_search_all">Search all feeds</string>
     <string name="discovery_search_collection">Search this collection</string>
     <string name="discovery_feed_count">%1$d feeds</string>
+    <string name="discovery_catalog_empty">No feeds available to browse</string>
+    <string name="discovery_catalog_load_failed">Could not load the Discovery catalog</string>
     <string name="discovery_no_results">No matching feeds</string>
     <string name="discovery_collection_empty">No feeds in this collection</string>
+    <string name="discovery_collection_load_failed">Could not load this collection</string>
     <string name="discovery_collection_removed">This collection is no longer available</string>
     <string name="discovery_load_failed">Could not load discovery feeds</string>
+    <string name="discovery_more_feeds_load_failed">Could not load more feeds</string>
     <string name="discovery_import_failed">Could not add this feed</string>
     <string name="post_read_state">Read</string>
     <string name="post_unread_state">Unread</string>

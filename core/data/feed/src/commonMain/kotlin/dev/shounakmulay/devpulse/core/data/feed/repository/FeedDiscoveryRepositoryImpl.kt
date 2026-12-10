@@ -1,5 +1,7 @@
 package dev.shounakmulay.devpulse.core.data.feed.repository
 
+import androidx.paging.LoadState
+import androidx.paging.LoadStates
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
@@ -29,8 +31,8 @@ import dev.shounakmulay.devpulse.core.data.feed.parser.discoveryseed.DiscoverySe
 import dev.shounakmulay.devpulse.core.domain.models.common.UUID
 import dev.shounakmulay.devpulse.core.domain.models.feed.FeedDiscoveryCollection
 import dev.shounakmulay.devpulse.core.domain.models.feed.FeedDiscoveryCollectionShelf
-import dev.shounakmulay.devpulse.core.domain.models.feed.FeedDiscoveryQuery
 import dev.shounakmulay.devpulse.core.domain.models.feed.FeedDiscoveryFeed
+import dev.shounakmulay.devpulse.core.domain.models.feed.FeedDiscoveryQuery
 import dev.shounakmulay.devpulse.core.logging.log.DPLogger
 import dev.shounakmulay.devpulse.core.network.DevPulseNetworkClient
 import dev.shounakmulay.devpulse.core.network.DevPulseNetworkResponse
@@ -63,7 +65,7 @@ class FeedDiscoveryRepositoryImpl(
     private val pagingSourceProvider: FeedDiscoveryPagingSourceProvider,
     private val feedDiscoveryMapper: FeedDiscoveryMapper,
     private val uuidMapper: UuidMapper,
-    logger: DPLogger
+    logger: DPLogger,
 ) : FeedDiscoveryRepository {
 
     companion object {
@@ -122,7 +124,18 @@ class FeedDiscoveryRepositoryImpl(
         pagingConfig: PagingConfig,
     ): Flow<PagingData<FeedDiscoveryFeed>> {
         val localQuery = feedDiscoveryMapper.toLocalFeedDiscoveryQuery(query)
-            ?: return flowOf(PagingData.empty())
+        if (localQuery == null) {
+            val endOfPagination = LoadState.NotLoading(endOfPaginationReached = true)
+            return flowOf(
+                PagingData.empty(
+                    sourceLoadStates = LoadStates(
+                        refresh = LoadState.NotLoading(endOfPaginationReached = false),
+                        prepend = endOfPagination,
+                        append = endOfPagination,
+                    ),
+                ),
+            )
+        }
         return Pager(
             config = pagingConfig,
             pagingSourceFactory = {
@@ -132,13 +145,9 @@ class FeedDiscoveryRepositoryImpl(
         ).flow.map { pagingData -> pagingData.map(feedDiscoveryMapper::toFeedDiscoveryFeed) }
     }
 
-    override suspend fun isFeedDiscoveryInitialised(): Boolean {
-        return feedDiscoveryMasterMetadataDao.hasMasterMetadata()
-    }
+    override suspend fun isFeedDiscoveryInitialised(): Boolean = feedDiscoveryMasterMetadataDao.hasMasterMetadata()
 
-    override suspend fun getDiscoverySeed(seedFilePath: String): DiscoverySeedData {
-        return discoverySeedParser.parse(seedFilePath)
-    }
+    override suspend fun getDiscoverySeed(seedFilePath: String): DiscoverySeedData = discoverySeedParser.parse(seedFilePath)
 
     override suspend fun initialiseWithSeed(seed: DiscoverySeedData) {
         if (feedDiscoveryMasterMetadataDao.hasMasterMetadata()) {
@@ -153,7 +162,7 @@ class FeedDiscoveryRepositoryImpl(
             feedDiscoverySeedMapper.toLocalFeedDiscoveryCollection(
                 from = metadata,
                 document = documentsByPath.getValue(metadata.path),
-                catalogId = masterMetadata.catalogId
+                catalogId = masterMetadata.catalogId,
             )
         }
         val feeds = documents.flatMap { it.feeds }
@@ -204,7 +213,7 @@ class FeedDiscoveryRepositoryImpl(
         val localCollections = getLocalFeedDiscoveryCollectionForRefresh(
             collectionsToSave = collectionsToSave,
             collectionsToProcess = collectionsToProcess,
-            remoteDiscoveryCatalog = remoteDiscoveryCatalog
+            remoteDiscoveryCatalog = remoteDiscoveryCatalog,
         )
         val localFeeds = getLocalFeedMetadataForRefresh(collectionsToSave)
         val localMappings = getLocalCollectionToFeedMappingForRefresh(collectionsToSave)
@@ -217,7 +226,7 @@ class FeedDiscoveryRepositoryImpl(
             localCollections = localCollections,
             localFeeds = localFeeds,
             collectionsToSave = collectionsToSave,
-            localMappings = localMappings
+            localMappings = localMappings,
         )
         log.i { "Discovery catalog refresh committed" }
     }
@@ -229,14 +238,14 @@ class FeedDiscoveryRepositoryImpl(
         localCollections: List<LocalFeedDiscoveryCollection>,
         localFeeds: List<LocalFeedDiscoveryFeedMetadata>,
         collectionsToSave: List<RemoteDiscoveryCollection>,
-        localMappings: List<LocalFeedDiscoveryCollectionToFeedMapping>
+        localMappings: List<LocalFeedDiscoveryCollectionToFeedMapping>,
     ) {
         transactionAccessor.writeTransaction {
             feedDiscoveryMasterMetadataDao.upsert(
                 remoteDiscoveryMapper.toLocalFeedDiscoveryMasterMetadata(
                     from = remoteDiscoveryCatalog,
-                    etag = newEtag
-                )
+                    etag = newEtag,
+                ),
             )
 
             feedDiscoveryCollectionDao.delete(collectionsToProcess.deletedCollections.keys.toList())
@@ -250,20 +259,18 @@ class FeedDiscoveryRepositoryImpl(
         }
     }
 
-    private fun getLocalCollectionToFeedMappingForRefresh(collectionsToSave: List<RemoteDiscoveryCollection>): List<LocalFeedDiscoveryCollectionToFeedMapping> =
-        collectionsToSave.flatMap { collection ->
-            remoteDiscoveryMapper.toLocalFeedDiscoveryCollectionToFeedMappings(from = collection)
-        }
+    private fun getLocalCollectionToFeedMappingForRefresh(collectionsToSave: List<RemoteDiscoveryCollection>): List<LocalFeedDiscoveryCollectionToFeedMapping> = collectionsToSave.flatMap { collection ->
+        remoteDiscoveryMapper.toLocalFeedDiscoveryCollectionToFeedMappings(from = collection)
+    }
 
-    private fun getLocalFeedMetadataForRefresh(collectionsToSave: List<RemoteDiscoveryCollection>): List<LocalFeedDiscoveryFeedMetadata> =
-        collectionsToSave.flatMap { it.feeds }.map {
-            remoteDiscoveryMapper.toLocalFeedDiscoveryFeedMetadata(it)
-        }
+    private fun getLocalFeedMetadataForRefresh(collectionsToSave: List<RemoteDiscoveryCollection>): List<LocalFeedDiscoveryFeedMetadata> = collectionsToSave.flatMap { it.feeds }.map {
+        remoteDiscoveryMapper.toLocalFeedDiscoveryFeedMetadata(it)
+    }
 
     private fun getLocalFeedDiscoveryCollectionForRefresh(
         collectionsToSave: List<RemoteDiscoveryCollection>,
         collectionsToProcess: CollectionsToProcess,
-        remoteDiscoveryCatalog: RemoteDiscoveryCatalog
+        remoteDiscoveryCatalog: RemoteDiscoveryCatalog,
     ): List<LocalFeedDiscoveryCollection> {
         val collectionMetadata =
             collectionsToProcess.collectionToFetch.associateBy { LocalUUID(it.id) }
@@ -273,7 +280,7 @@ class FeedDiscoveryRepositoryImpl(
             remoteDiscoveryMapper.toLocalFeedDiscoveryCollection(
                 from = collectionMetadata,
                 document = collection,
-                catalogId = LocalUUID(remoteDiscoveryCatalog.catalogId)
+                catalogId = LocalUUID(remoteDiscoveryCatalog.catalogId),
             )
         }
     }
@@ -292,14 +299,14 @@ class FeedDiscoveryRepositoryImpl(
     }
 
     private suspend fun getCollectionsToProcessForRefresh(
-        remoteDiscoveryCatalog: RemoteDiscoveryCatalog
+        remoteDiscoveryCatalog: RemoteDiscoveryCatalog,
     ): CollectionsToProcess {
         val existingCollectionHashes = feedDiscoveryCollectionDao.getHashes().associateBy { it.id }
         val newCollections = remoteDiscoveryCatalog.collections.associateBy { LocalUUID(it.id) }
         val collectionPositionUpdates = remoteDiscoveryCatalog.collections.map {
             LocalFeedDiscoveryCollectionPositionSlice(
                 id = LocalUUID(it.id),
-                position = it.position
+                position = it.position,
             )
         }
 
@@ -318,24 +325,23 @@ class FeedDiscoveryRepositoryImpl(
             collectionToFetch = collectionToFetch,
             deletedCollections = deletedCollections,
             newCollections = newCollectionsToAdd,
-            collectionPositionUpdates = collectionPositionUpdates
+            collectionPositionUpdates = collectionPositionUpdates,
         )
     }
 
-    private suspend fun fetchMasterJson(etag: String?): DevPulseNetworkResponse =
-        devPulseNetworkClient.get(
-            url = MASTER_URL,
-            headers = buildMap {
-                if (etag != null) {
-                    put(HttpHeaders.IF_NONE_MATCH, etag)
-                }
+    private suspend fun fetchMasterJson(etag: String?): DevPulseNetworkResponse = devPulseNetworkClient.get(
+        url = MASTER_URL,
+        headers = buildMap {
+            if (etag != null) {
+                put(HttpHeaders.IF_NONE_MATCH, etag)
             }
-        )
+        },
+    )
 
     private suspend fun fetchDiscoveryFeed(path: String): RemoteDiscoveryCollection {
         log.d { "Fetching discovery collection path=$path" }
         val collectionResponse = devPulseNetworkClient.get(
-            url = getCollectionUrl(path)
+            url = getCollectionUrl(path),
         )
         log.d { "Discovery collection response path=$path status=${collectionResponse.status}" }
         return collectionResponse.body<RemoteDiscoveryCollection>().also {

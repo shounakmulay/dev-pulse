@@ -47,36 +47,41 @@ class DiscoveryFeedInteractor(
 
     private val log = logger.withTag(TAG)
 
-    fun observeCollectionShelves(): Flow<List<UIDiscoveryCollectionShelf>> =
-        observeFeedDiscoveryCollectionShelvesUseCase().map { shelves ->
+    fun observeCollectionShelves(): Flow<Result<List<UIDiscoveryCollectionShelf>>> = observeFeedDiscoveryCollectionShelvesUseCase().map { result ->
+        result.map { shelves ->
             shelves.map { shelf ->
                 UIDiscoveryCollectionShelf(
                     collection = toUIDiscoveryCollection(shelf.collection),
                     feeds = shelf.feeds.map(::toUIDiscoveryFeed),
                 )
             }
-        }.flowOn(dispatcherProvider.defaultDispatcher)
-
-    fun observeCollection(collectionId: UUID): Flow<UIDiscoveryCollection?> =
-        observeFeedDiscoveryCollectionUseCase(collectionId).map { it?.let(::toUIDiscoveryCollection) }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    fun observeSelectedFeed(feedIds: Flow<UUID?>): Flow<Pair<UUID?, UIDiscoveryFeed?>> =
-        feedIds.distinctUntilChanged().flatMapLatest { id ->
-            log.d { "Discovery selected feed changed feedId=$id" }
-            if (id == null) flowOf(null to null)
-            else observeFeedDiscoveryFeedUseCase(id).map { feed -> id to feed?.let(::toUIDiscoveryFeed) }
         }
+    }.flowOn(dispatcherProvider.defaultDispatcher)
+
+    fun observeCollection(collectionId: UUID): Flow<Result<UIDiscoveryCollection?>> = observeFeedDiscoveryCollectionUseCase(collectionId).map { result ->
+        result.map { it?.let(::toUIDiscoveryCollection) }
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun getFeeds(queries: Flow<FeedDiscoveryQuery?>): Flow<PagingData<UIDiscoveryFeed>> {
-        return queries.flatMapLatest { query ->
-            if (query == null) flowOf(PagingData.empty())
-            else getPaginatedFeedDiscoveryFeedsUseCase(query).map { pagingData ->
+    fun observeSelectedFeed(feedIds: Flow<UUID?>): Flow<Pair<UUID?, UIDiscoveryFeed?>> = feedIds.distinctUntilChanged().flatMapLatest { id ->
+        log.d { "Discovery selected feed changed feedId=$id" }
+        if (id == null) {
+            flowOf(null to null)
+        } else {
+            observeFeedDiscoveryFeedUseCase(id).map { feed -> id to feed?.let(::toUIDiscoveryFeed) }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal fun getFeeds(queries: Flow<FeedDiscoveryQuery?>): Flow<PagingData<UIDiscoveryFeed>> = queries.flatMapLatest { query ->
+        if (query == null) {
+            flowOf(PagingData.empty())
+        } else {
+            getPaginatedFeedDiscoveryFeedsUseCase(query).map { pagingData ->
                 pagingData.map(::toUIDiscoveryFeed)
             }
-        }.flowOn(dispatcherProvider.defaultDispatcher)
-    }
+        }
+    }.flowOn(dispatcherProvider.defaultDispatcher)
 
     private fun toUIDiscoveryFeed(feed: FeedDiscoveryFeed): UIDiscoveryFeed = UIDiscoveryFeed(
         id = feed.id,
