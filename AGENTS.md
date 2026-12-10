@@ -28,7 +28,7 @@ Read the relevant canonical skill under `.agents/skills/<name>/SKILL.md`:
 - `bash scripts/verify.sh --test :core:common dev.shounakmulay.devpulse.core.common.coroutines.SafeRunCatchingTest` runs one class; it does not verify consumers.
 - `--all` selects every module. `--strict` fails on omitted applicable checks. Android and iOS checks require `DEVPULSE_VERIFY_ANDROID=1` and `DEVPULSE_VERIFY_IOS=1` respectively. Device/UI verification remains manual.
 - The runner uses the local cached toolchain, runs offline, and installs nothing. Build configuration changes require re-auditing `scripts/verification.json`; do not merely bless changed digests.
-- Use `./gradlew qualityQuick` for Spotless/Detekt and `./gradlew qualityCheck` for production Android lint and JVM compilation. Kotlin test source sets are excluded by default; explicit `scripts/verify.sh --test MODULE CLASS` opts in to a JVM class. Run `./gradlew spotlessApply` only when formatting is intended. `ktlintCheck` and `ktlintFormat` do not exist. No architecture or dead-code gate is configured.
+- Use [verify-change](.agents/skills/verify-change/SKILL.md) to select Gradle checks. Both `qualityQuick` and `qualityCheck` include Detekt rule tests.
 - Report executed checks, baseline failures and missing platform verification. Compilation, whitespace checks, preview rendering and runtime interaction are distinct evidence.
 
 ## Ownership and standards
@@ -57,4 +57,4 @@ When the user invokes /poteto-mode, asks for poteto's style, or the task needs r
 
 ## Agent skills
 
-Use [GitHub Issues](docs/agents/issue-tracker.md) for `shounakmulay/dev-pulse`, the [default triage labels](docs/agents/triage-labels.md), and the [single-context domain docs](docs/agents/domain.md).
+Use the [GitHub workflow](docs/agents/issue-tracker.md) for specs, issue updates, stacked PR review, and partial merges. See the [default triage labels](docs/agents/triage-labels.md) and [domain docs](docs/agents/domain.md).
