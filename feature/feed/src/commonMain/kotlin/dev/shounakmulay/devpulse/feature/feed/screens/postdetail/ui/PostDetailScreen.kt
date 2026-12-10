@@ -55,12 +55,7 @@ fun PostDetailScreen(
         val contentTextSettingsSheetController = rememberDPModalBottomSheetController(
             skipPartiallyExpanded = true,
         )
-        val rssListState = rememberLazyListState()
-        val extractedListState = rememberLazyListState()
-        val listState = when (state.selectedSection) {
-            PostDetailScreenSection.RSS -> rssListState
-            PostDetailScreenSection.EXTRACTED -> extractedListState
-        }
+        val listState = rememberLazyListState()
 
         Box(Modifier.fillMaxSize()) {
             PostDetailContent(

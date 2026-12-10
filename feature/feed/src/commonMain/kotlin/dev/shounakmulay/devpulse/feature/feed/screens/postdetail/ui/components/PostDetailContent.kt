@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -20,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -95,39 +93,29 @@ internal fun PostDetailContent(
     }
 
     val section = state.selectedSection
-    when (val body = state.selectedBody) {
-        is ReaderBody.Readable -> key(section, body) {
-            LaunchedEffect(state.post?.id, state.autoReadPending) {
-                if (state.post != null && state.autoReadPending) onContentAvailable(section)
-            }
-            DPMarkdown(
-                markdown = body.markdown,
-                header = header,
-                listState = listState,
-                onImageClick = onImageClick,
-            )
-        }
-
-        ReaderBody.Loading, ReaderBody.Missing, ReaderBody.Failed -> Column(Modifier.fillMaxSize()) {
-            if (body == ReaderBody.Loading) {
+    val body = state.selectedBody
+    DPMarkdown(
+        markdown = (body as? ReaderBody.Readable)?.markdown.orEmpty(),
+        header = header,
+        listState = listState,
+        onImageClick = onImageClick,
+        onRendered = {
+            if (state.post != null && state.autoReadPending) onContentAvailable(section)
+        },
+        feedback = { parseFailed ->
+            if (body == ReaderBody.Loading || (body is ReaderBody.Readable && !parseFailed)) {
                 DPLinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
+                ReaderBodyFeedback(
+                    section = section,
+                    failed = body == ReaderBody.Failed || parseFailed,
+                    publisherUrl = state.post?.articleUrl,
+                    onSectionSelected = onSectionSelected,
+                    onOpenWebView = onOpenWebView,
+                )
             }
-            LazyColumn(modifier = Modifier.weight(1f), state = listState) {
-                header()
-                if (body != ReaderBody.Loading) {
-                    item {
-                        ReaderBodyFeedback(
-                            section = section,
-                            failed = body == ReaderBody.Failed,
-                            publisherUrl = state.post?.articleUrl,
-                            onSectionSelected = onSectionSelected,
-                            onOpenWebView = onOpenWebView,
-                        )
-                    }
-                }
-            }
-        }
-    }
+        },
+    )
 }
 
 @Composable
