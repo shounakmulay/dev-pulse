@@ -36,9 +36,6 @@ import dev.shounakmulay.devpulse.core.ui.grid.adaptiveColumnsCount
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsMenu
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsMenuItem
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsTarget
-import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedListEmpty
-import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedListPageItem
-import dev.shounakmulay.devpulse.feature.feed.interactor.feed.withFeedListFeedback
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeed
 import dev.shounakmulay.devpulse.feature.feed.preview.FeedPreviewData
 import dev.shounakmulay.devpulse.feature.feed.screens.feedlist.ui.model.UISelectedTab
@@ -46,9 +43,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 @Composable
 internal fun FeedsList(
-    feeds: LazyPagingItems<FeedListPageItem>,
+    feeds: LazyPagingItems<UIFeed>,
     lazyGridState: LazyGridState,
     selectedTab: UISelectedTab,
+    searching: Boolean = false,
     onTabSelected: (UISelectedTab) -> Unit,
     onTogglePinned: (UIFeed, Boolean) -> Unit,
     selectedOptions: FeedOptionsTarget?,
@@ -60,7 +58,12 @@ internal fun FeedsList(
     onNavigationToImportFeeds: () -> Unit,
 ) {
     val snapshot = feeds.itemSnapshotList
-    val feedback = feedListFeedback(snapshot.items, feeds.loadState.source)
+    val emptyKind = when {
+        searching -> FeedListEmpty.Search
+        selectedTab == UISelectedTab.ALL -> FeedListEmpty.All
+        else -> FeedListEmpty.Pinned
+    }
+    val feedback = feedListFeedback(snapshot.items.isNotEmpty(), emptyKind, feeds.loadState.source)
     LazyVerticalGrid(
         modifier = Modifier.fillMaxSize(),
         state = lazyGridState,
@@ -94,15 +97,14 @@ internal fun FeedsList(
             }
         }
 
-        if (snapshot.items.firstOrNull() is FeedListPageItem.Feed) {
+        if (snapshot.items.isNotEmpty()) {
             items(
                 count = snapshot.items.size,
                 key = { index ->
-                    (snapshot.items[index] as? FeedListPageItem.Feed)?.value?.id?.value ?: "feed-$index"
+                    snapshot.items[index].id.value
                 },
             ) { index ->
-                val item = feeds[snapshot.placeholdersBefore + index]
-                val feed = (item as? FeedListPageItem.Feed)?.value ?: return@items
+                val feed = feeds[snapshot.placeholdersBefore + index] ?: return@items
                 var pressOffset by remember { mutableStateOf(DpOffset.Zero) }
                 Box(
                     Modifier
@@ -152,7 +154,7 @@ internal fun FeedsList(
 private fun FeedsListPreview() {
     Preview {
         val feeds = remember {
-            MutableStateFlow(PagingData.from(listOf(FeedPreviewData.feed)).withFeedListFeedback(FeedListEmpty.All))
+            MutableStateFlow(PagingData.from(listOf(FeedPreviewData.feed)))
         }.collectAsLazyPagingItems()
         FeedsList(
             feeds = feeds,

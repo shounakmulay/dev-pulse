@@ -29,7 +29,7 @@ class FeedListViewModel(
 
     override fun createStateSerializer() = FeedListScreenState.serializer()
 
-    internal val uiFeedsFlow = feedListInteractor.getUIFeedsWithFeedbackFlow(
+    internal val uiFeedsFlow = feedListInteractor.getUIFeedsFlow(
         sources = state.map { it.feedListSource },
         searchQueries = state.map { it.searchQuery },
     )
