@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import org.koin.core.annotation.KoinViewModel
@@ -25,7 +26,7 @@ class MarkdownViewModel : ViewModel() {
     @OptIn(ExperimentalCoroutinesApi::class)
     val markdownState = markdownContent
         .flatMapLatest { content ->
-            if (content.isBlank()) {
+            val states = if (content.isBlank()) {
                 flowOf(State.Loading())
             } else if (cache.contains(content)) {
                 logger.d { "Returning cached value for ${content.take(10)}" }
@@ -39,11 +40,12 @@ class MarkdownViewModel : ViewModel() {
                     }
                 }
             }
+            states.map { content to it }
         }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue = State.Loading()
+            initialValue = "" to State.Loading(),
         )
 
     fun setMarkdownContent(content: String) {
