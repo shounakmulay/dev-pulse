@@ -1,14 +1,15 @@
 package dev.shounakmulay.devpulse.feature.feed.screens.feedlist.ui.components
 
 import androidx.compose.runtime.Composable
-import androidx.paging.LoadState
 import androidx.paging.LoadStates
 import dev.shounakmulay.devpulse.core.designsystem.components.DPContentFeedback
 import dev.shounakmulay.devpulse.core.designsystem.components.DPFeedbackAction
 import dev.shounakmulay.devpulse.core.designsystem.components.DPFeedbackRetryRow
 import dev.shounakmulay.devpulse.core.designsystem.icon.DPIcons
 import dev.shounakmulay.devpulse.core.resources.stringRes
+import dev.shounakmulay.devpulse.feature.feed.components.paging.isPagingReadCompleteAndEmpty
 import dev.shounakmulay.devpulse.feature.feed.components.paging.pagingReadFailure
+import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedListSource
 import devpulse.core.resources.generated.resources.add_feed_action_import
 import devpulse.core.resources.generated.resources.feed_list_empty
 import devpulse.core.resources.generated.resources.feed_list_load_error
@@ -22,6 +23,12 @@ import org.jetbrains.compose.resources.stringResource
 
 internal enum class FeedListEmpty { All, Pinned, Search }
 
+internal fun FeedListSource.emptyKind(): FeedListEmpty = when (this) {
+    FeedListSource.All -> FeedListEmpty.All
+    FeedListSource.Pinned -> FeedListEmpty.Pinned
+    is FeedListSource.Search -> FeedListEmpty.Search
+}
+
 internal data class FeedListFeedback(
     val empty: FeedListEmpty?,
     val initialReadFailed: Boolean,
@@ -29,10 +36,9 @@ internal data class FeedListFeedback(
     val retryAtEnd: Boolean,
 )
 
-internal fun feedListFeedback(hasRows: Boolean, emptyKind: FeedListEmpty, loadStates: LoadStates?): FeedListFeedback {
+internal fun feedListFeedback(hasRows: Boolean, emptyKind: FeedListEmpty?, loadStates: LoadStates?): FeedListFeedback {
     val failure = pagingReadFailure(hasRows = hasRows, loadStates = loadStates)
-    val isEmpty = !hasRows && !failure.initialReadFailed && loadStates?.refresh is LoadState.NotLoading &&
-        (loadStates.append as? LoadState.NotLoading)?.endOfPaginationReached == true
+    val isEmpty = isPagingReadCompleteAndEmpty(hasRows = hasRows, loadStates = loadStates)
     return FeedListFeedback(
         empty = emptyKind.takeIf { isEmpty },
         initialReadFailed = failure.initialReadFailed,

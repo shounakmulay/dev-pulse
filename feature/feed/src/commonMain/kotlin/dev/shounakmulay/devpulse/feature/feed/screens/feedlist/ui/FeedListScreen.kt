@@ -5,9 +5,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.paging.compose.collectAsLazyPagingItems
 import dev.shounakmulay.devpulse.core.designsystem.components.DPSearchTopAppBar
 import dev.shounakmulay.devpulse.core.navigation.Navigator
 import dev.shounakmulay.devpulse.core.navigation.Screen
@@ -23,6 +24,8 @@ import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedDeleteC
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsState
 import dev.shounakmulay.devpulse.feature.feed.screens.feedlist.ui.components.FeedsList
 import devpulse.core.resources.generated.resources.search
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import org.jetbrains.compose.resources.stringResource
 import dev.shounakmulay.devpulse.core.ui.screen.Screen as MviScreen
 
@@ -37,7 +40,14 @@ fun FeedListScreen(
     val sharingService = rememberSharingService(onCopiedToClipboard = {})
     val lazyGridState = rememberLazyGridState()
     val appBarScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    val feeds = viewModel.uiFeedsFlow.collectAsLazyPagingItems()
+    val feeds = viewModel.feeds
+
+    LaunchedEffect(feeds, lazyGridState) {
+        snapshotFlow { feeds.presentedSource }
+            .filterNotNull()
+            .drop(1)
+            .collect { lazyGridState.requestScrollToItem(0) }
+    }
 
     OnTabReselect(navigator = navigator, tab = Screen.Tabs.Feed) {
         lazyGridState.animateScrollToItem(0)
@@ -58,7 +68,6 @@ fun FeedListScreen(
                 },
                 textValue = searchQuery,
                 onTextValueChange = {
-                    lazyGridState.requestScrollToItem(0)
                     viewModel.onEvent(FeedListScreenEvent.OnSearchQueryChanged(it))
                 },
                 placeholder = placeholder,
@@ -92,7 +101,6 @@ fun FeedListScreen(
             feeds = feeds,
             lazyGridState = lazyGridState,
             selectedTab = state.selectedTab,
-            searching = state.searchQuery.isNotBlank(),
             selectedOptions = (state.feedOptions as? FeedOptionsState.Open)?.target,
             onShowOptions = { viewModel.onEvent(FeedListScreenEvent.OnShowFeedOptions(it)) },
             onDismissOptions = { viewModel.onEvent(FeedListScreenEvent.HideFeedOptions(it)) },
@@ -109,7 +117,6 @@ fun FeedListScreen(
                 viewModel.onEvent(FeedListScreenEvent.TogglePinned(id = feed.id, pinned = pinned))
             },
             onClearSearch = {
-                lazyGridState.requestScrollToItem(0)
                 viewModel.onEvent(FeedListScreenEvent.OnSearchQueryChanged(""))
             },
             onFeedItemClick = {

@@ -17,3 +17,6 @@ internal fun pagingReadFailure(hasRows: Boolean, loadStates: LoadStates?): Pagin
         retryAtEnd = hasRows && loadStates?.append is LoadState.Error,
     )
 }
+
+internal fun isPagingReadCompleteAndEmpty(hasRows: Boolean, loadStates: LoadStates?): Boolean = !hasRows && loadStates?.refresh is LoadState.NotLoading &&
+    (loadStates.append as? LoadState.NotLoading)?.endOfPaginationReached == true

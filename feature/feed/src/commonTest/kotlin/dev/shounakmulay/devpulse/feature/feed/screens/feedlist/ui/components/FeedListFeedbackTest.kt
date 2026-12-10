@@ -3,21 +3,23 @@ package dev.shounakmulay.devpulse.feature.feed.screens.feedlist.ui.components
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
-import androidx.paging.PagingDataEvent
-import androidx.paging.PagingDataPresenter
 import androidx.paging.PagingSource
 import androidx.paging.PagingSource.LoadParams
 import androidx.paging.PagingSource.LoadResult
 import androidx.paging.PagingState
+import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedListPages
+import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedListSource
 import dev.shounakmulay.devpulse.feature.feed.interactor.feed.debouncedFeedSearchQueries
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeed
 import dev.shounakmulay.devpulse.feature.feed.preview.FeedPreviewData
+import dev.shounakmulay.devpulse.feature.feed.screens.feedlist.ui.FeedListPresenter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -34,26 +36,32 @@ import kotlin.test.assertTrue
 class FeedListFeedbackTest {
 
     @Test
-    fun givenAnEmptyPinnedTab_whenSearchIsPending_thenEmptyFeedbackWaitsForTheLatestSearch() = runTest {
+    fun givenAnEmptyPinnedTab_whenSearchIsPending_thenFeedbackFollowsPresentedPages() = runTest {
         val search = MutableStateFlow("")
         val queuedSearch = CompletableDeferred<Unit>()
         val staleSearch = CompletableDeferred<Unit>()
         val list = present(
             search.debouncedFeedSearchQueries().flatMapLatest { query ->
+                val source = if (query.isBlank()) FeedListSource.Pinned else FeedListSource.Search(query)
                 pages {
                     when (query) {
                         "stale" -> staleSearch.await()
                         "missing" -> queuedSearch.await()
                     }
                     page()
-                }
+                }.map { FeedListPages(source, it) }
             }
         )
 
-        assertEquals(FeedListEmpty.Pinned, list.feedback(FeedListEmpty.Pinned).empty)
+        assertEquals(FeedListEmpty.Pinned, list.feedback().empty)
 
         search.value = "stale"
-        advanceTimeBy(300)
+        runCurrent()
+        assertEquals(FeedListEmpty.Pinned, list.feedback().empty)
+        advanceTimeBy(299)
+        runCurrent()
+        assertEquals(FeedListEmpty.Pinned, list.feedback().empty)
+        advanceTimeBy(1)
         runCurrent()
         search.value = "missing"
         advanceTimeBy(300)
@@ -61,21 +69,22 @@ class FeedListFeedbackTest {
         staleSearch.complete(Unit)
         runCurrent()
 
-        assertNull(list.feedback(FeedListEmpty.Search).empty)
+        assertNull(list.feedback().empty)
 
         queuedSearch.complete(Unit)
         runCurrent()
-        assertEquals(FeedListEmpty.Search, list.feedback(FeedListEmpty.Search).empty)
+        assertEquals(FeedListEmpty.Search, list.feedback().empty)
 
         search.value = ""
+        assertEquals(FeedListEmpty.Search, list.feedback().empty)
         runCurrent()
-        assertEquals(FeedListEmpty.Pinned, list.feedback(FeedListEmpty.Pinned).empty)
+        assertEquals(FeedListEmpty.Pinned, list.feedback().empty)
     }
 
     @Test
     fun givenAFailedFirstRead_whenRetryFindsAnEmptyAllTab_thenImportIsAvailable() = runTest {
         var recover = false
-        val list = present(pages { if (recover) page() else failure() })
+        val list = present(allFeeds { if (recover) page() else failure() })
 
         assertTrue(list.feedback().initialReadFailed)
         assertNull(list.feedback().empty)
@@ -93,7 +102,7 @@ class FeedListFeedbackTest {
         val feed = FeedPreviewData.feed
         var failRefresh = false
         val list = present(
-            pages { params ->
+            allFeeds { params ->
                 when {
                     params is LoadParams.Refresh && !failRefresh -> page(listOf(feed), nextKey = 1)
                     else -> failure()
@@ -132,17 +141,19 @@ class FeedListFeedbackTest {
 
     private fun failure(): LoadResult.Error<Int, UIFeed> = LoadResult.Error(IllegalStateException("Read failed"))
 
-    private fun TestScope.present(
-        pages: Flow<PagingData<UIFeed>>,
-    ): PagingDataPresenter<UIFeed> {
-        val presenter = object : PagingDataPresenter<UIFeed>(StandardTestDispatcher(testScheduler)) {
-            override suspend fun presentPagingDataEvent(event: PagingDataEvent<UIFeed>) = Unit
-        }
-        backgroundScope.launch { pages.collectLatest(presenter::collectFrom) }
+    private fun allFeeds(load: suspend (LoadParams<Int>) -> LoadResult<Int, UIFeed>): Flow<FeedListPages> =
+        pages(load).map { FeedListPages(FeedListSource.All, it) }
+
+    private fun TestScope.present(pages: Flow<FeedListPages>): FeedListPresenter {
+        val presenter = FeedListPresenter(StandardTestDispatcher(testScheduler))
+        backgroundScope.launch { pages.collectLatest(presenter::collectPages) }
         runCurrent()
         return presenter
     }
 
-    private fun PagingDataPresenter<UIFeed>.feedback(empty: FeedListEmpty = FeedListEmpty.All): FeedListFeedback =
-        feedListFeedback(snapshot().items.isNotEmpty(), empty, loadStateFlow.value?.source)
+    private fun FeedListPresenter.feedback(): FeedListFeedback = feedListFeedback(
+        hasRows = items.items.isNotEmpty(),
+        emptyKind = presentedSource?.emptyKind(),
+        loadStates = loadStateFlow.value?.source,
+    )
 }

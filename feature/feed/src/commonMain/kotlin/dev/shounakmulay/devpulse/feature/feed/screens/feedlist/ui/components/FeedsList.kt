@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,8 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.DpOffset
 import androidx.paging.PagingData
-import androidx.paging.compose.LazyPagingItems
-import androidx.paging.compose.collectAsLazyPagingItems
 import dev.shounakmulay.devpulse.core.designsystem.compose.DPScreenPreview
 import dev.shounakmulay.devpulse.core.designsystem.compose.Preview
 import dev.shounakmulay.devpulse.core.designsystem.theme.LocalDPSpacing
@@ -36,17 +36,18 @@ import dev.shounakmulay.devpulse.core.ui.grid.adaptiveColumnsCount
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsMenu
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsMenuItem
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsTarget
+import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedListPages
+import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedListSource
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeed
 import dev.shounakmulay.devpulse.feature.feed.preview.FeedPreviewData
+import dev.shounakmulay.devpulse.feature.feed.screens.feedlist.ui.FeedListPresenter
 import dev.shounakmulay.devpulse.feature.feed.screens.feedlist.ui.model.UISelectedTab
-import kotlinx.coroutines.flow.MutableStateFlow
 
 @Composable
 internal fun FeedsList(
-    feeds: LazyPagingItems<UIFeed>,
+    feeds: FeedListPresenter,
     lazyGridState: LazyGridState,
     selectedTab: UISelectedTab,
-    searching: Boolean = false,
     onTabSelected: (UISelectedTab) -> Unit,
     onTogglePinned: (UIFeed, Boolean) -> Unit,
     selectedOptions: FeedOptionsTarget?,
@@ -57,13 +58,13 @@ internal fun FeedsList(
     onClearSearch: () -> Unit,
     onNavigationToImportFeeds: () -> Unit,
 ) {
-    val snapshot = feeds.itemSnapshotList
-    val emptyKind = when {
-        searching -> FeedListEmpty.Search
-        selectedTab == UISelectedTab.ALL -> FeedListEmpty.All
-        else -> FeedListEmpty.Pinned
-    }
-    val feedback = feedListFeedback(snapshot.items.isNotEmpty(), emptyKind, feeds.loadState.source)
+    val snapshot = feeds.items
+    val loadStates by feeds.loadStateFlow.collectAsState()
+    val feedback = feedListFeedback(
+        hasRows = snapshot.items.isNotEmpty(),
+        emptyKind = feeds.presentedSource?.emptyKind(),
+        loadStates = loadStates?.source,
+    )
     LazyVerticalGrid(
         modifier = Modifier.fillMaxSize(),
         state = lazyGridState,
@@ -153,9 +154,10 @@ internal fun FeedsList(
 @Composable
 private fun FeedsListPreview() {
     Preview {
-        val feeds = remember {
-            MutableStateFlow(PagingData.from(listOf(FeedPreviewData.feed)))
-        }.collectAsLazyPagingItems()
+        val feeds = remember { FeedListPresenter() }
+        LaunchedEffect(feeds) {
+            feeds.collectPages(FeedListPages(FeedListSource.All, PagingData.from(listOf(FeedPreviewData.feed))))
+        }
         FeedsList(
             feeds = feeds,
             lazyGridState = rememberLazyGridState(),

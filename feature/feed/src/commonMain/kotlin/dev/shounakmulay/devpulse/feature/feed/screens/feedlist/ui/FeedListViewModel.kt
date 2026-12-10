@@ -1,7 +1,6 @@
 package dev.shounakmulay.devpulse.feature.feed.screens.feedlist.ui
 
 import androidx.lifecycle.viewModelScope
-import androidx.paging.cachedIn
 import dev.shounakmulay.devpulse.core.domain.feed.feed.SetFeedPinnedUseCase
 import dev.shounakmulay.devpulse.core.domain.models.common.UUID
 import dev.shounakmulay.devpulse.core.ui.event.EventHandler
@@ -14,6 +13,7 @@ import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.toFeedOptio
 import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedListInteractor
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeed
 import dev.shounakmulay.devpulse.feature.feed.screens.feedlist.ui.model.UISelectedTab
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
@@ -29,11 +29,16 @@ class FeedListViewModel(
 
     override fun createStateSerializer() = FeedListScreenState.serializer()
 
-    internal val uiFeedsFlow = feedListInteractor.getUIFeedsFlow(
-        sources = state.map { it.feedListSource },
-        searchQueries = state.map { it.searchQuery },
-    )
-        .cachedIn(viewModelScope)
+    internal val feeds = FeedListPresenter()
+
+    init {
+        viewModelScope.launch {
+            feedListInteractor.getFeedListPages(
+                sources = state.map { it.feedListSource },
+                searchQueries = state.map { it.searchQuery },
+            ).collectLatest(feeds::collectPages)
+        }
+    }
 
     override fun onEvent(event: FeedListScreenEvent) {
         when (event) {

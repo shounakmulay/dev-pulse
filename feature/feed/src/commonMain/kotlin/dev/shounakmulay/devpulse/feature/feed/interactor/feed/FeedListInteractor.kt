@@ -23,26 +23,33 @@ class FeedListInteractor(
     private val feedInteractor: FeedInteractor,
     private val feedSearchInteractor: FeedSearchInteractor,
 ) {
-    @OptIn(ExperimentalCoroutinesApi::class)
     fun getUIFeedsFlow(
         sources: Flow<FeedListSource>,
         searchQueries: Flow<String>,
-    ): Flow<PagingData<UIFeed>> =
-        combine(
-            sources.distinctUntilChanged(),
-            searchQueries.debouncedFeedSearchQueries(),
-        ) { source, query -> source to query }
-            .flatMapLatest { (source, query) ->
-                when {
-                    query.isNotBlank() -> feedSearchInteractor.getUIFeedSearchFlow(searchFeedsUseCase(query))
-                    source == FeedListSource.Pinned -> feedInteractor.getUIFeedFlow(getPaginatedPinnedFeedSourcesUseCase())
-                    else -> feedInteractor.getUIFeedFlow(getPaginatedFeedSourcesUseCase())
-                }
+    ): Flow<PagingData<UIFeed>> = getFeedListPages(sources, searchQueries).map { it.data }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal fun getFeedListPages(
+        sources: Flow<FeedListSource>,
+        searchQueries: Flow<String>,
+    ): Flow<FeedListPages> = combine(
+        sources.distinctUntilChanged(),
+        searchQueries.debouncedFeedSearchQueries(),
+    ) { source, query -> if (query.isBlank()) source else FeedListSource.Search(query) }
+        .distinctUntilChanged()
+        .flatMapLatest { source ->
+            val pages = when (source) {
+                FeedListSource.All -> feedInteractor.getUIFeedFlow(getPaginatedFeedSourcesUseCase())
+                FeedListSource.Pinned -> feedInteractor.getUIFeedFlow(getPaginatedPinnedFeedSourcesUseCase())
+                is FeedListSource.Search -> feedSearchInteractor.getUIFeedSearchFlow(searchFeedsUseCase(source.query))
             }
+            pages.map { FeedListPages(source, it) }
+        }
 }
 
+internal data class FeedListPages(val source: FeedListSource, val data: PagingData<UIFeed>)
+
 @OptIn(FlowPreview::class)
-internal fun Flow<String>.debouncedFeedSearchQueries(): Flow<String> =
-    map(String::trim)
-        .distinctUntilChanged()
-        .debounce { query -> if (query.length >= 3) 300L else 0L }
+internal fun Flow<String>.debouncedFeedSearchQueries(): Flow<String> = map(String::trim)
+    .distinctUntilChanged()
+    .debounce { query -> if (query.length >= 3) 300L else 0L }
