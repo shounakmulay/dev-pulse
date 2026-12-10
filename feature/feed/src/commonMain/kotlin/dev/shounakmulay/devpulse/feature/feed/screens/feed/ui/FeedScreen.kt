@@ -116,9 +116,9 @@ fun FeedScreen(
                 }
             }
             feedsSection(
-                section = state.feeds,
+                feeds = state.feeds,
+                readFailed = state.feedsReadFailed,
                 showHeaderImport = state.showHeaderImport,
-                onRetry = { viewModel.onEvent(FeedScreenEvent.RetryFeeds) },
                 selectedOptions = (state.feedOptions as? FeedOptionsState.Open)?.target,
                 onDismissOptions = { viewModel.onEvent(FeedScreenEvent.HideFeedOptions(it)) },
                 onOptionSelected = { feedId, option ->
@@ -140,8 +140,8 @@ fun FeedScreen(
                     onReadChanged = { id, isRead ->
                         viewModel.onEvent(FeedScreenEvent.SetPostRead(id, isRead))
                     },
-                    section = state.articles,
-                    onRetry = { viewModel.onEvent(FeedScreenEvent.RetryArticles) },
+                    articles = state.articles,
+                    readFailed = state.articlesReadFailed,
                     onPostClick = {
                         navigator.navigate(Screen.Tabs.Feed.PostDetail(id = it.id, feedId = it.feed.id), onRootStack = true)
                     },

@@ -19,8 +19,6 @@ import dev.shounakmulay.devpulse.core.designsystem.components.DPButton
 import dev.shounakmulay.devpulse.core.designsystem.components.DPButtonStyle
 import dev.shounakmulay.devpulse.core.designsystem.components.DPButtonVariant
 import dev.shounakmulay.devpulse.core.designsystem.components.DPContentFeedback
-import dev.shounakmulay.devpulse.core.designsystem.components.DPFeedbackAction
-import dev.shounakmulay.devpulse.core.designsystem.components.DPFeedbackRetryRow
 import dev.shounakmulay.devpulse.core.designsystem.components.DPSectionDivider
 import dev.shounakmulay.devpulse.core.designsystem.icon.DPIcons
 import dev.shounakmulay.devpulse.core.designsystem.theme.DPSize
@@ -28,18 +26,15 @@ import dev.shounakmulay.devpulse.core.designsystem.theme.LocalDPSpacing
 import dev.shounakmulay.devpulse.core.domain.models.common.UUID
 import dev.shounakmulay.devpulse.core.resources.stringRes
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeedPost
-import dev.shounakmulay.devpulse.feature.feed.screens.feed.ui.FeedHomeReadStatus
-import dev.shounakmulay.devpulse.feature.feed.screens.feed.ui.FeedHomeSection
 import devpulse.core.resources.generated.resources.article_list_empty
 import devpulse.core.resources.generated.resources.article_list_load_failed
-import devpulse.core.resources.generated.resources.feed_action_retry
 import devpulse.core.resources.generated.resources.feed_articles
 import devpulse.core.resources.generated.resources.view_all
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.postsSection(
-    section: FeedHomeSection<UIFeedPost>,
-    onRetry: () -> Unit,
+    articles: List<UIFeedPost>?,
+    readFailed: Boolean,
     onReadChanged: (UUID, Boolean) -> Unit = { _, _ -> },
     onBookmarkChanged: (UIFeedPost, Boolean) -> Unit,
     onPostClick: (UIFeedPost) -> Unit,
@@ -59,19 +54,11 @@ internal fun LazyListScope.postsSection(
             )
         }
     }
-    val articles = section.items
-    if (section.status == FeedHomeReadStatus.Failed) {
+    if (readFailed) {
         item(key = "ArticlesReadFailure") {
-            val message = stringResource(stringRes.article_list_load_failed)
-            val retry = DPFeedbackAction(label = stringResource(stringRes.feed_action_retry), onClick = onRetry)
-            if (articles.isNullOrEmpty()) {
-                DPContentFeedback(icon = DPIcons.Failed, title = message, primaryAction = retry)
-            } else {
-                DPFeedbackRetryRow(message = message, action = retry)
-            }
+            DPContentFeedback(icon = DPIcons.Failed, title = stringResource(stringRes.article_list_load_failed))
         }
-    }
-    if (section.showEmptyMessage) {
+    } else if (articles?.isEmpty() == true) {
         item(key = "ArticlesEmpty") {
             DPContentFeedback(
                 icon = DPIcons.Article,

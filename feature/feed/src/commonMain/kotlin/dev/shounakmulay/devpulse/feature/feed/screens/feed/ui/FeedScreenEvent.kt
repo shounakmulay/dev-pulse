@@ -27,8 +27,6 @@ sealed interface FeedScreenEvent : ScreenEvent {
     data class OnFeedOptionSelected(val feedId: UUID, val menuItem: FeedOptionsMenuItem) : FeedScreenEvent
 
     data class HideFeedOptions(val feedId: UUID) : FeedScreenEvent
-    data object RetryFeeds : FeedScreenEvent
-    data object RetryArticles : FeedScreenEvent
     data object ConfirmDelete : FeedScreenEvent
     data object DismissDelete : FeedScreenEvent
 }

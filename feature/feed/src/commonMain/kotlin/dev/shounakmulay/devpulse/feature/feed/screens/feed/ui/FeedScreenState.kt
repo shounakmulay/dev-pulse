@@ -16,31 +16,17 @@ data class FeedScreenState(
     @Transient val telemetryConsent: DPAnalyticsConsent? = null,
     @Transient val isTelemetryConsentLoaded: Boolean = false,
     @Transient val isSavingTelemetryConsent: Boolean = false,
-    @Transient val feeds: FeedHomeSection<UIFeed> = FeedHomeSection(),
-    @Transient val articles: FeedHomeSection<UIFeedPost> = FeedHomeSection(),
+    @Transient val feeds: ImmutableList<UIFeed>? = null,
+    @Transient val feedsReadFailed: Boolean = false,
+    @Transient val articles: ImmutableList<UIFeedPost>? = null,
+    @Transient val articlesReadFailed: Boolean = false,
     @Transient
     val feedOptions: FeedOptionsState? = null,
 ) : ScreenState {
     internal val showHeaderImport: Boolean
-        get() = feeds.items?.isNotEmpty() ?: (feeds.status == FeedHomeReadStatus.Failed)
+        get() = feeds?.isNotEmpty() ?: feedsReadFailed
 
     internal val showArticles: Boolean
-        get() = feeds.items?.isNotEmpty()
-            ?: (feeds.status == FeedHomeReadStatus.Failed || articles.items?.isNotEmpty() == true)
-}
-
-enum class FeedHomeReadStatus { Pending, Available, Failed }
-
-@Immutable
-data class FeedHomeSection<T>(
-    val items: ImmutableList<T>? = null,
-    val status: FeedHomeReadStatus = FeedHomeReadStatus.Pending,
-) {
-    internal val showEmptyMessage: Boolean
-        get() = status == FeedHomeReadStatus.Available && items?.isEmpty() == true
-
-    internal fun withResult(result: Result<ImmutableList<T>>): FeedHomeSection<T> = result.fold(
-        onSuccess = { FeedHomeSection(items = it, status = FeedHomeReadStatus.Available) },
-        onFailure = { copy(status = FeedHomeReadStatus.Failed) },
-    )
+        get() = feeds?.isNotEmpty()
+            ?: (feedsReadFailed || articles?.isNotEmpty() == true)
 }

@@ -5,8 +5,6 @@ import dev.shounakmulay.devpulse.core.common.coroutines.flowCachingOnDefault
 import dev.shounakmulay.devpulse.core.data.feed.repository.PostRepository
 import dev.shounakmulay.devpulse.core.domain.models.post.RssPostWithFeedIdentityAndSearch
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import org.koin.core.annotation.Factory
 
 @Factory
@@ -14,6 +12,6 @@ class GetRecentFeedItemsUseCase(
     private val postRepository: PostRepository,
     private val dispatcherProvider: DispatcherProvider,
 ) {
-    operator fun invoke(): Flow<Result<List<RssPostWithFeedIdentityAndSearch>>> = flow { emitAll(postRepository.observeRecentPosts(30)) }
+    operator fun invoke(): Flow<Result<List<RssPostWithFeedIdentityAndSearch>>> = postRepository.observeRecentPosts(30)
         .flowCachingOnDefault(dispatcherProvider)
 }

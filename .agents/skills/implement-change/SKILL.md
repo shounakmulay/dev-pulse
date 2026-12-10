@@ -75,6 +75,8 @@ PostsList(onReadChanged = onReadChanged)
 
 ## Presentation and domain
 
+- Keep local Room reads quiet while loading, including pagination. If a non-paged database observation fails, show a failure message and preserve any displayed data. Do not add retry buttons, attempt counters or manual resubscription for these observations. Remote requests and Paging load failures can use their own recovery mechanisms.
+- Derive empty feedback from the loaded list. Keep a separate failure flag when necessary and distinguish an initial read from a completed empty result. Avoid wrapping items and status in another model when the existing screen state can express both directly.
 - Use [MviViewModel<STATE, EFFECT>](../../../core/ui/src/commonMain/kotlin/dev/shounakmulay/devpulse/core/ui/viewmodel/MviViewModel.kt) with an initial state and createStateSerializer(). ScreenState is immutable/serializable; effects implement Effect; eventful ViewModels implement EventHandler and use @KoinViewModel.
 - State reduction uses setState and copy; one-time effects use postEffect/Orbit collection. Match the existing screen's direct collection and event handling. Do not introduce the obsolete StateEffectViewModel, setEffect, createInitialState or a mandatory Connector/Content split.
 - For controlled text input, inspect [FeedListViewModel.onSearchQueryChanged](../../../feature/feed/src/commonMain/kotlin/dev/shounakmulay/devpulse/feature/feed/screens/feedlist/ui/FeedListViewModel.kt): blockingSetState updates the query synchronously. Keep input feedback immediate and debounce the expensive search work. Do not apply blocking reductions to arbitrary long-running work.
