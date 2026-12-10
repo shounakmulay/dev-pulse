@@ -96,14 +96,14 @@ fun BrowseFeedsScreen(
         },
     ) { state ->
         val searchLength = state.searchQuery.trim().length
-        val feedback = discoveryPagingFeedback(results.itemSnapshotList.items.firstOrNull(), results.loadState.source)
+        val feedback = discoveryPagingFeedback(hasRows = results.itemCount > 0, searching = true, loadStates = results.loadState.source)
         if (searchLength in 1 until DISCOVERY_SEARCH_MIN_LENGTH) {
             DPContentFeedback(
                 modifier = Modifier.fillMaxSize(),
                 icon = DPIcons.Search,
                 title = stringResource(stringRes.post_search_minimum_length),
             )
-        } else if (searchLength > 0 && (feedback.displayedQuery != null || feedback.initialReadFailed)) {
+        } else if (searchLength >= DISCOVERY_SEARCH_MIN_LENGTH) {
             DiscoveryFeedPagingList(
                 feeds = results,
                 listState = searchListState,

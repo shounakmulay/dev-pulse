@@ -23,8 +23,8 @@ import dev.shounakmulay.devpulse.core.designsystem.compose.Preview
 import dev.shounakmulay.devpulse.core.designsystem.icon.DPIcons
 import dev.shounakmulay.devpulse.core.designsystem.theme.LocalDPSpacing
 import dev.shounakmulay.devpulse.core.domain.models.common.UUID
-import dev.shounakmulay.devpulse.core.domain.models.feed.FeedDiscoveryQuery
 import dev.shounakmulay.devpulse.core.resources.stringRes
+import dev.shounakmulay.devpulse.feature.feed.model.UIDiscoveryFeed
 import dev.shounakmulay.devpulse.feature.feed.preview.FeedPreviewData
 import devpulse.core.resources.generated.resources.discovery_collection_empty
 import devpulse.core.resources.generated.resources.discovery_load_failed
@@ -37,7 +37,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun DiscoveryFeedPagingList(
-    feeds: LazyPagingItems<DiscoveryPageItem>,
+    feeds: LazyPagingItems<UIDiscoveryFeed>,
     feedback: DiscoveryPagingFeedback,
     pendingImportIds: Set<UUID>,
     listState: LazyListState,
@@ -45,7 +45,7 @@ internal fun DiscoveryFeedPagingList(
     onFeedClick: (UUID) -> Unit,
     onClearSearch: () -> Unit,
     modifier: Modifier = Modifier,
-    header: (LazyListScope.(FeedDiscoveryQuery?) -> Unit)? = null,
+    header: (LazyListScope.() -> Unit)? = null,
 ) {
     if (feedback.initialReadFailed) {
         DiscoveryReadFailure(
@@ -57,7 +57,7 @@ internal fun DiscoveryFeedPagingList(
     }
 
     LazyColumn(modifier = modifier.fillMaxSize(), state = listState) {
-        header?.invoke(this, feedback.displayedQuery)
+        header?.invoke(this)
         if (feedback.retryAtTop) {
             item {
                 DiscoveryReadRetryRow(
@@ -66,22 +66,18 @@ internal fun DiscoveryFeedPagingList(
                 )
             }
         }
-        items(
-            count = feeds.itemCount,
-            key = feeds.itemKey { item -> (item as? DiscoveryPageItem.Feed)?.feed?.id?.value ?: "empty" },
-        ) { index ->
-            when (val pageItem = feeds[index]) {
-                is DiscoveryPageItem.Feed -> {
-                    val feed = pageItem.feed
-                    DiscoveryFeedRow(
-                        feed = feed,
-                        pending = feed.id in pendingImportIds,
-                        onAdd = { onAddFeed(feed.id) },
-                        onClick = { onFeedClick(feed.id) },
-                    )
-                }
-
-                is DiscoveryPageItem.Empty -> when (feedback.empty) {
+        items(count = feeds.itemCount, key = feeds.itemKey { it.id.value }) { index ->
+            val feed = feeds[index] ?: return@items
+            DiscoveryFeedRow(
+                feed = feed,
+                pending = feed.id in pendingImportIds,
+                onAdd = { onAddFeed(feed.id) },
+                onClick = { onFeedClick(feed.id) },
+            )
+        }
+        feedback.empty?.let { empty ->
+            item {
+                when (empty) {
                     DiscoveryPagingEmpty.Search -> DPContentFeedback(
                         modifier = Modifier.fillParentMaxSize(),
                         icon = DPIcons.Search,
@@ -93,11 +89,7 @@ internal fun DiscoveryFeedPagingList(
                         icon = DPIcons.RssFeed,
                         title = stringResource(stringRes.discovery_collection_empty),
                     )
-
-                    null -> Unit
                 }
-
-                null -> Unit
             }
         }
         if (feedback.retryAtEnd) {
@@ -147,12 +139,11 @@ fun DiscoveryMessage(text: String) {
 private fun DiscoveryFeedPagingListContentPreview() {
     Preview {
         val feeds = remember {
-            val query = FeedDiscoveryQuery.Search("Kotlin")
-            MutableStateFlow(PagingData.from(listOf(FeedPreviewData.discoveryFeed)).withDiscoveryQuery(query))
+            MutableStateFlow(PagingData.from(listOf(FeedPreviewData.discoveryFeed)))
         }.collectAsLazyPagingItems()
         DiscoveryFeedPagingList(
             feeds = feeds,
-            feedback = discoveryPagingFeedback(feeds.itemSnapshotList.items.firstOrNull(), feeds.loadState.source),
+            feedback = discoveryPagingFeedback(hasRows = feeds.itemCount > 0, searching = true, loadStates = feeds.loadState.source),
             pendingImportIds = emptySet(),
             listState = rememberLazyListState(),
             onAddFeed = {},

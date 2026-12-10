@@ -16,8 +16,6 @@ import dev.shounakmulay.devpulse.core.domain.models.feed.FeedDiscoveryQuery
 import dev.shounakmulay.devpulse.core.logging.log.DPLogger
 import dev.shounakmulay.devpulse.core.ui.image.getWebsiteImageUrl
 import dev.shounakmulay.devpulse.core.ui.text.TextResource
-import dev.shounakmulay.devpulse.feature.feed.components.discovery.DiscoveryPageItem
-import dev.shounakmulay.devpulse.feature.feed.components.discovery.withDiscoveryQuery
 import dev.shounakmulay.devpulse.feature.feed.model.UIDiscoveryCollection
 import dev.shounakmulay.devpulse.feature.feed.model.UIDiscoveryCollectionShelf
 import dev.shounakmulay.devpulse.feature.feed.model.UIDiscoveryFeed
@@ -75,12 +73,12 @@ class DiscoveryFeedInteractor(
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    internal fun getFeeds(queries: Flow<FeedDiscoveryQuery?>): Flow<PagingData<DiscoveryPageItem>> = queries.flatMapLatest { query ->
+    internal fun getFeeds(queries: Flow<FeedDiscoveryQuery?>): Flow<PagingData<UIDiscoveryFeed>> = queries.flatMapLatest { query ->
         if (query == null) {
             flowOf(PagingData.empty())
         } else {
             getPaginatedFeedDiscoveryFeedsUseCase(query).map { pagingData ->
-                pagingData.map(::toUIDiscoveryFeed).withDiscoveryQuery(query)
+                pagingData.map(::toUIDiscoveryFeed)
             }
         }
     }.flowOn(dispatcherProvider.defaultDispatcher)

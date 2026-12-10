@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -41,58 +40,54 @@ class DiscoveryPagingFeedbackTest {
         val feeds = present(
             query.flatMapLatest { requested ->
                 pages { results(if (requested == pendingSearch) searchResult.await() else emptyList()) }
-                    .map { it.withDiscoveryQuery(requested) }
             }
         )
 
-        assertEquals(DiscoveryPagingEmpty.Collection, feeds.feedback.empty)
+        assertEquals(DiscoveryPagingEmpty.Collection, feeds.feedback().empty)
         query.value = pendingSearch
         runCurrent()
-        assertEquals(DiscoveryPagingEmpty.Collection, feeds.feedback.empty)
+        assertNull(feeds.feedback(searching = true).empty)
 
         searchResult.complete(emptyList())
         runCurrent()
-        assertEquals(DiscoveryPagingEmpty.Search, feeds.feedback.empty)
-        assertEquals(pendingSearch, feeds.feedback.displayedQuery)
+        assertEquals(DiscoveryPagingEmpty.Search, feeds.feedback(searching = true).empty)
 
         query.value = FeedDiscoveryQuery.Collection(collectionId)
         runCurrent()
-        assertEquals(DiscoveryPagingEmpty.Collection, feeds.feedback.empty)
+        assertEquals(DiscoveryPagingEmpty.Collection, feeds.feedback().empty)
     }
 
     @Test
     fun givenAnInitialReadFailure_whenRetriedAndRefreshed_thenRetryKeepsRecoveredRowsVisible() = runTest {
         var shouldFail = true
-        val query = FeedDiscoveryQuery.Search("kotlin")
         val feeds = present(
             pages {
                 if (shouldFail) readFailure() else results(listOf(feed("Kotlin Weekly")))
-            }.map { it.withDiscoveryQuery(query) }
+            }
         )
 
-        assertTrue(feeds.feedback.initialReadFailed)
-        assertNull(feeds.feedback.empty)
+        assertTrue(feeds.feedback().initialReadFailed)
+        assertNull(feeds.feedback().empty)
         assertTrue(feeds.rows.isEmpty())
 
         shouldFail = false
         feeds.retry()
         runCurrent()
-        assertFalse(feeds.feedback.initialReadFailed)
+        assertFalse(feeds.feedback().initialReadFailed)
         assertEquals(listOf("Kotlin Weekly"), feeds.rows)
 
         shouldFail = true
         feeds.refresh()
         runCurrent()
-        assertFalse(feeds.feedback.initialReadFailed)
-        assertTrue(feeds.feedback.retryAtTop)
-        assertFalse(feeds.feedback.retryAtEnd)
+        assertFalse(feeds.feedback().initialReadFailed)
+        assertTrue(feeds.feedback().retryAtTop)
+        assertFalse(feeds.feedback().retryAtEnd)
         assertEquals(listOf("Kotlin Weekly"), feeds.rows)
     }
 
     @Test
     fun givenVisibleCollectionFeeds_whenNextPageFails_thenRetryRecoversAtTheEndOfTheList() = runTest {
         var failAppend = true
-        val collection = FeedDiscoveryQuery.Collection(UUID("collection"))
         val feeds = present(
             pages { params ->
                 when {
@@ -100,36 +95,36 @@ class DiscoveryPagingFeedbackTest {
                     failAppend -> readFailure()
                     else -> results(listOf(feed("Compose News")))
                 }
-            }.map { it.withDiscoveryQuery(collection) }
+            }
         )
 
         feeds[0]
         runCurrent()
-        assertTrue(feeds.feedback.retryAtEnd)
-        assertFalse(feeds.feedback.retryAtTop)
+        assertTrue(feeds.feedback().retryAtEnd)
+        assertFalse(feeds.feedback().retryAtTop)
         assertEquals(listOf("Kotlin Weekly"), feeds.rows)
 
         failAppend = false
         feeds.retry()
         runCurrent()
-        assertFalse(feeds.feedback.retryAtEnd)
+        assertFalse(feeds.feedback().retryAtEnd)
         assertEquals(listOf("Kotlin Weekly", "Compose News"), feeds.rows)
     }
 
-    private fun TestScope.present(pages: Flow<PagingData<DiscoveryPageItem>>): PagingDataPresenter<DiscoveryPageItem> {
-        val presenter = object : PagingDataPresenter<DiscoveryPageItem>(StandardTestDispatcher(testScheduler)) {
-            override suspend fun presentPagingDataEvent(event: PagingDataEvent<DiscoveryPageItem>) = Unit
+    private fun TestScope.present(pages: Flow<PagingData<UIDiscoveryFeed>>): PagingDataPresenter<UIDiscoveryFeed> {
+        val presenter = object : PagingDataPresenter<UIDiscoveryFeed>(StandardTestDispatcher(testScheduler)) {
+            override suspend fun presentPagingDataEvent(event: PagingDataEvent<UIDiscoveryFeed>) = Unit
         }
         backgroundScope.launch { pages.cachedIn(backgroundScope).collectLatest(presenter::collectFrom) }
         runCurrent()
         return presenter
     }
 
-    private val PagingDataPresenter<DiscoveryPageItem>.feedback: DiscoveryPagingFeedback
-        get() = discoveryPagingFeedback(snapshot().items.firstOrNull(), loadStateFlow.value?.source)
+    private fun PagingDataPresenter<UIDiscoveryFeed>.feedback(searching: Boolean = false): DiscoveryPagingFeedback =
+        discoveryPagingFeedback(snapshot().items.isNotEmpty(), searching, loadStateFlow.value?.source)
 
-    private val PagingDataPresenter<DiscoveryPageItem>.rows: List<String>
-        get() = snapshot().items.filterIsInstance<DiscoveryPageItem.Feed>().map { it.feed.title }
+    private val PagingDataPresenter<UIDiscoveryFeed>.rows: List<String>
+        get() = snapshot().items.map { it.title }
 
     private fun pages(load: suspend (PagingSource.LoadParams<Int>) -> PagingSource.LoadResult<Int, UIDiscoveryFeed>) =
         Pager(PagingConfig(pageSize = 1, enablePlaceholders = false)) {

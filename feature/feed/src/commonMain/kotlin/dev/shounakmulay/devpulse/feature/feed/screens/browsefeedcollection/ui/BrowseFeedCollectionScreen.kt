@@ -19,7 +19,6 @@ import dev.shounakmulay.devpulse.core.designsystem.components.DPTextView
 import dev.shounakmulay.devpulse.core.designsystem.components.DPTextViewVariant
 import dev.shounakmulay.devpulse.core.designsystem.icon.DPIcons
 import dev.shounakmulay.devpulse.core.designsystem.theme.LocalDPSpacing
-import dev.shounakmulay.devpulse.core.domain.models.feed.FeedDiscoveryQuery
 import dev.shounakmulay.devpulse.core.navigation.Navigator
 import dev.shounakmulay.devpulse.core.resources.stringRes
 import dev.shounakmulay.devpulse.core.ui.button.DPBackNavigationIconButton
@@ -106,7 +105,11 @@ fun BrowseFeedCollectionScreen(
                         feeds = feeds,
                         listState = listState,
                         pendingImportIds = state.pendingImportIds,
-                        feedback = discoveryPagingFeedback(feeds.itemSnapshotList.items.firstOrNull(), feeds.loadState.source),
+                        feedback = discoveryPagingFeedback(
+                            hasRows = feeds.itemCount > 0,
+                            searching = state.searchQuery.trim().length >= DISCOVERY_SEARCH_MIN_LENGTH,
+                            loadStates = feeds.loadState.source,
+                        ),
                         onClearSearch = { viewModel.onEvent(BrowseFeedCollectionScreenEvent.OnSearchQueryChanged("")) },
                         onAddFeed = {
                             viewModel.onEvent(BrowseFeedCollectionScreenEvent.OnAddFeed(it))
@@ -118,8 +121,8 @@ fun BrowseFeedCollectionScreen(
                                 ),
                             )
                         },
-                        header = { displayedQuery ->
-                            if (displayedQuery !is FeedDiscoveryQuery.Search) {
+                        header = {
+                            if (state.searchQuery.trim().length < DISCOVERY_SEARCH_MIN_LENGTH) {
                                 stickyHeader {
                                     DPSectionDivider {
                                         DPTextView(
