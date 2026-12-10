@@ -6,8 +6,6 @@ import dev.shounakmulay.devpulse.core.data.feed.repository.FeedDiscoveryReposito
 import dev.shounakmulay.devpulse.core.domain.models.common.UUID
 import dev.shounakmulay.devpulse.core.domain.models.feed.FeedDiscoveryCollection
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import org.koin.core.annotation.Factory
 
 @Factory
@@ -15,7 +13,6 @@ class ObserveFeedDiscoveryCollectionUseCase(
     private val feedDiscoveryRepository: FeedDiscoveryRepository,
     private val dispatcherProvider: DispatcherProvider,
 ) {
-    operator fun invoke(collectionId: UUID): Flow<Result<FeedDiscoveryCollection?>> = flow {
-        emitAll(feedDiscoveryRepository.observeCollection(collectionId))
-    }.flowCachingOnDefault(dispatcherProvider)
+    operator fun invoke(collectionId: UUID): Flow<Result<FeedDiscoveryCollection?>> = feedDiscoveryRepository.observeCollection(collectionId)
+        .flowCachingOnDefault(dispatcherProvider)
 }
