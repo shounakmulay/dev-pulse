@@ -14,6 +14,8 @@ import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.toFeedOptio
 import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedListInteractor
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeed
 import dev.shounakmulay.devpulse.feature.feed.screens.feedlist.ui.model.UISelectedTab
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
@@ -29,9 +31,13 @@ class FeedListViewModel(
 
     override fun createStateSerializer() = FeedListScreenState.serializer()
 
+    private val appliedSearch = MutableStateFlow<String?>(null)
+    internal val appliedSearchQuery = appliedSearch.asStateFlow()
+
     val uiFeedsFlow = feedListInteractor.getUIFeedsFlow(
         sources = state.map { it.feedListSource },
         searchQueries = state.map { it.searchQuery },
+        onSearchApplied = { appliedSearch.value = it },
     )
         .cachedIn(viewModelScope)
 

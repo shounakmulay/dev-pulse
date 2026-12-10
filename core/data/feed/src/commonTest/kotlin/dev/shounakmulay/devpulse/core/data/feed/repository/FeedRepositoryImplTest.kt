@@ -1,5 +1,10 @@
 package dev.shounakmulay.devpulse.core.data.feed.repository
 
+import androidx.paging.LoadState
+import androidx.paging.LoadStates
+import androidx.paging.PagingData
+import androidx.paging.PagingDataEvent
+import androidx.paging.PagingDataPresenter
 import androidx.paging.PagingSource
 import dev.shounakmulay.devpulse.core.common.time.DateTimeProvider
 import dev.shounakmulay.devpulse.core.data.db.model.core.LocalUUID
@@ -17,11 +22,14 @@ import dev.shounakmulay.devpulse.core.data.feed.mapper.RssFeedMapper
 import dev.shounakmulay.devpulse.core.data.feed.mapper.UuidMapper
 import dev.shounakmulay.devpulse.core.data.feed.parser.xml.opml.OpmlParser
 import dev.shounakmulay.devpulse.core.domain.models.feed.RssFeedQueueEntry
+import dev.shounakmulay.devpulse.core.domain.models.feed.RssFeedSearchResult
 import dev.shounakmulay.devpulse.core.logging.log.DPLog
 import dev.shounakmulay.devpulse.core.network.DevPulseNetworkClient
 import dev.shounakmulay.devpulse.core.network.DevPulseNetworkResponse
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.reflect.KClass
@@ -64,6 +72,27 @@ class FeedRepositoryImplTest {
         val result = repository.extractOpmlFeeds("<rss><channel /></rss>")
 
         assertEquals(emptyList(), result)
+    }
+
+    @Test
+    fun `Given a failed feed read When a search has no usable query Then the empty search clears the previous error`() = runTest {
+        val repository = createRepository()
+        val presenter = object : PagingDataPresenter<RssFeedSearchResult>(StandardTestDispatcher(testScheduler)) {
+            override suspend fun presentPagingDataEvent(event: PagingDataEvent<RssFeedSearchResult>) = Unit
+        }
+        val readError = LoadState.Error(IllegalStateException("Read failed"))
+        val idle = LoadState.NotLoading(endOfPaginationReached = false)
+        for (query in listOf("ab", "!!!")) {
+            presenter.collectFrom(
+                PagingData.empty(sourceLoadStates = LoadStates(refresh = readError, prepend = idle, append = idle))
+            )
+            assertEquals(readError, presenter.loadStateFlow.value?.source?.refresh)
+
+            presenter.collectFrom(repository.searchFeeds(query = query, snippetLength = 100).first())
+
+            assertEquals(idle, presenter.loadStateFlow.value?.source?.refresh)
+            assertEquals(emptyList(), presenter.snapshot().items)
+        }
     }
 
     private fun createRepository(

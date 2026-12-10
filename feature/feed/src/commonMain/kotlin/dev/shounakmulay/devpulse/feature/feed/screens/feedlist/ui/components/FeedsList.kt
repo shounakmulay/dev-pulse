@@ -7,12 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -28,34 +25,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.dp
-import androidx.paging.LoadState
 import androidx.paging.PagingData
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
-import dev.shounakmulay.devpulse.core.designsystem.components.DPLinearProgressIndicator
 import dev.shounakmulay.devpulse.core.designsystem.compose.DPScreenPreview
 import dev.shounakmulay.devpulse.core.designsystem.compose.Preview
 import dev.shounakmulay.devpulse.core.designsystem.theme.LocalDPSpacing
 import dev.shounakmulay.devpulse.core.domain.models.common.UUID
-import dev.shounakmulay.devpulse.core.resources.stringRes
 import dev.shounakmulay.devpulse.core.ui.grid.adaptiveColumnsCount
-import dev.shounakmulay.devpulse.feature.feed.components.feed.EmptyFeedsImportCTA
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsMenu
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsMenuItem
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsTarget
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeed
 import dev.shounakmulay.devpulse.feature.feed.preview.FeedPreviewData
 import dev.shounakmulay.devpulse.feature.feed.screens.feedlist.ui.model.UISelectedTab
-import devpulse.core.resources.generated.resources.feed_list_load_error
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun FeedsList(
     feeds: LazyPagingItems<UIFeed>,
     lazyGridState: LazyGridState,
     selectedTab: UISelectedTab,
+    searching: Boolean = false,
+    showEmptyFeedback: Boolean = true,
     onTabSelected: (UISelectedTab) -> Unit,
     onTogglePinned: (UIFeed, Boolean) -> Unit,
     selectedOptions: FeedOptionsTarget?,
@@ -63,9 +55,20 @@ internal fun FeedsList(
     onDismissOptions: (UUID) -> Unit,
     onOptionSelected: (UUID, FeedOptionsMenuItem) -> Unit,
     onFeedItemClick: (UIFeed) -> Unit,
-    onNavigationToImportFeeds: () -> Unit
+    onClearSearch: () -> Unit,
+    onNavigationToImportFeeds: () -> Unit,
 ) {
-    val fallbackLoadError = stringResource(stringRes.feed_list_load_error)
+    val snapshot = feeds.itemSnapshotList
+    val emptyKind = when {
+        searching -> FeedListEmpty.Search
+        selectedTab == UISelectedTab.ALL -> FeedListEmpty.All
+        else -> FeedListEmpty.Pinned
+    }
+    val feedback = feedListFeedback(
+        hasRows = snapshot.items.isNotEmpty(),
+        emptyKind = emptyKind.takeIf { showEmptyFeedback },
+        loadStates = feeds.loadState.source,
+    )
     LazyVerticalGrid(
         modifier = Modifier.fillMaxSize(),
         state = lazyGridState,
@@ -76,44 +79,37 @@ internal fun FeedsList(
     ) {
         stickyHeader(key = "feed-filters") {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-                if (feeds.loadState.refresh is LoadState.Loading) {
-                    DPLinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                } else {
-                    Spacer(Modifier.fillMaxWidth().height(4.dp))
-                }
                 FilterTabs(selectedTab = selectedTab, onClick = onTabSelected)
             }
         }
 
-        when (val refreshState = feeds.loadState.refresh) {
-            is LoadState.Error -> item(
-                key = "refresh-error",
-                span = { GridItemSpan(maxLineSpan) }) {
-                FeedListError(
-                    message = refreshState.error.message ?: fallbackLoadError,
-                    onRetry = feeds::retry,
-                )
+        when {
+            feedback.initialReadFailed -> item(key = "initial-error", span = { GridItemSpan(maxLineSpan) }) {
+                FeedListReadFailure(onRetry = feeds::retry)
             }
 
-            is LoadState.NotLoading if feeds.itemCount == 0 ->
-                item(key = "empty-feeds", span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyFeedsImportCTA(
-                        modifier = Modifier.padding(top = LocalDPSpacing.current.xxxl),
-                        onNavigateToAddFeed = onNavigationToImportFeeds
-                    )
-                }
+            feedback.retryAtTop -> item(key = "refresh-error", span = { GridItemSpan(maxLineSpan) }) {
+                FeedListRetryRow(onRetry = feeds::retry)
+            }
 
-            else -> Unit
+            feedback.empty != null -> item(key = "empty-feeds", span = { GridItemSpan(maxLineSpan) }) {
+                FeedListEmptyContent(
+                    empty = feedback.empty,
+                    onImport = onNavigationToImportFeeds,
+                    onViewAll = { onTabSelected(UISelectedTab.ALL) },
+                    onClearSearch = onClearSearch,
+                )
+            }
         }
 
-        items(
-            count = feeds.itemCount,
-            key = { index -> feeds.peek(index)?.id?.value ?: "feed-placeholder-$index" },
-        ) { index ->
-            val feed = feeds[index]
-            if (feed == null) {
-                FeedListPlaceholderRow()
-            } else {
+        if (snapshot.items.isNotEmpty()) {
+            items(
+                count = snapshot.items.size,
+                key = { index ->
+                    snapshot.items[index].id.value
+                },
+            ) { index ->
+                val feed = feeds[snapshot.placeholdersBefore + index] ?: return@items
                 var pressOffset by remember { mutableStateOf(DpOffset.Zero) }
                 Box(
                     Modifier
@@ -125,7 +121,7 @@ internal fun FeedsList(
                                 pressOffset =
                                     DpOffset(down.position.x.toDp(), down.position.y.toDp())
                             }
-                        }
+                        },
                 ) {
                     FeedListRow(
                         feed = feed,
@@ -150,18 +146,10 @@ internal fun FeedsList(
             }
         }
 
-        when (feeds.loadState.append) {
-            is LoadState.Loading -> item(
-                key = "append-loading",
-                span = { GridItemSpan(maxLineSpan) }) {
-                AppendLoadingRow()
+        if (feedback.retryAtEnd) {
+            item(key = "append-error", span = { GridItemSpan(maxLineSpan) }) {
+                FeedListRetryRow(onRetry = feeds::retry, append = true)
             }
-
-            is LoadState.Error -> item(key = "append-error", span = { GridItemSpan(maxLineSpan) }) {
-                AppendErrorRow(onRetry = feeds::retry)
-            }
-
-            is LoadState.NotLoading -> Unit
         }
     }
 }
@@ -185,6 +173,7 @@ private fun FeedsListPreview() {
             onOptionSelected = { _, _ -> },
             onFeedItemClick = {},
             onNavigationToImportFeeds = {},
+            onClearSearch = {},
         )
     }
 }

@@ -27,22 +27,22 @@ class FeedListInteractor(
     fun getUIFeedsFlow(
         sources: Flow<FeedListSource>,
         searchQueries: Flow<String>,
-    ): Flow<PagingData<UIFeed>> =
-        combine(
-            sources.distinctUntilChanged(),
-            searchQueries.debouncedFeedSearchQueries(),
-        ) { source, query -> source to query }
-            .flatMapLatest { (source, query) ->
-                when {
-                    query.isNotBlank() -> feedSearchInteractor.getUIFeedSearchFlow(searchFeedsUseCase(query))
-                    source == FeedListSource.Pinned -> feedInteractor.getUIFeedFlow(getPaginatedPinnedFeedSourcesUseCase())
-                    else -> feedInteractor.getUIFeedFlow(getPaginatedFeedSourcesUseCase())
-                }
+        onSearchApplied: (String) -> Unit = {},
+    ): Flow<PagingData<UIFeed>> = combine(
+        sources.distinctUntilChanged(),
+        searchQueries.debouncedFeedSearchQueries(),
+    ) { source, query -> source to query }
+        .flatMapLatest { (source, query) ->
+            onSearchApplied(query)
+            when {
+                query.isNotBlank() -> feedSearchInteractor.getUIFeedSearchFlow(searchFeedsUseCase(query))
+                source == FeedListSource.Pinned -> feedInteractor.getUIFeedFlow(getPaginatedPinnedFeedSourcesUseCase())
+                else -> feedInteractor.getUIFeedFlow(getPaginatedFeedSourcesUseCase())
             }
+        }
 }
 
 @OptIn(FlowPreview::class)
-internal fun Flow<String>.debouncedFeedSearchQueries(): Flow<String> =
-    map(String::trim)
-        .distinctUntilChanged()
-        .debounce { query -> if (query.length >= 3) 300L else 0L }
+internal fun Flow<String>.debouncedFeedSearchQueries(): Flow<String> = map(String::trim)
+    .distinctUntilChanged()
+    .debounce { query -> if (query.length >= 3) 300L else 0L }

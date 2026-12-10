@@ -47,7 +47,6 @@
     <string name="feed_search_clear">Clear search</string>
     <string name="feed_search_result">Search Item %1$d</string>
     <string name="feed_search_back">Close search</string>
-    <string name="feed_empty_imported">No feeds imported yet.</string>
     <string name="feed_home_browse_feeds">Browse feeds</string>
     <string name="view_all">View All</string>
     <string name="feed_detail_title">Detail %1$d</string>
@@ -56,6 +55,10 @@
     <string name="feed_detail_go_back">Go back</string>
     <string name="feed_list_empty">No feeds yet</string>
     <string name="feed_list_load_error">Unable to load feeds</string>
+    <string name="feed_list_load_more_error">Unable to load more feeds</string>
+    <string name="feed_list_pinned_empty">No pinned feeds</string>
+    <string name="feed_list_search_empty">No matching feeds</string>
+    <string name="feed_list_view_all">View all feeds</string>
     <string name="feed_action_retry">Retry</string>
     <string name="pin_feed">Pin feed</string>
     <string name="pin">Pin</string>
@@ -68,7 +71,6 @@
     <string name="folders">Folders</string>
     <string name="feed_articles_loading_content_description">Loading articles</string>
     <string name="feed_article_image_content_description">Image for %1$s</string>
-    <string name="feed_loading_more_content_description">Loading more feeds</string>
     <string name="feed_tab_all">All</string>
     <string name="feed_tab_pinned">Pinned</string>
     <string name="opml">OPML</string>
