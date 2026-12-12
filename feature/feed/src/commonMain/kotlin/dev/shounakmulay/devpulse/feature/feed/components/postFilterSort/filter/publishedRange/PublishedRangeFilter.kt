@@ -24,14 +24,15 @@ import dev.shounakmulay.devpulse.core.ui.text.asString
 import dev.shounakmulay.devpulse.feature.feed.components.postFilterSort.filter.OptionChip
 import dev.shounakmulay.devpulse.feature.feed.components.postFilterSort.filter.publishedRange.PublishedRangeFilterViewModel.Companion.publishedRangeTextResource
 import devpulse.core.resources.generated.resources.published_date
-import kotlin.time.Clock
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlin.time.Clock
 
 @Composable
 fun LazyItemScope.PublishedRangeFilter(
     filter: RssPostFilter.PublishedRange,
-    onFilterUpdated: (RssPostFilter.PublishedRange) -> Unit
+    onFilterUpdated: (RssPostFilter.PublishedRange) -> Unit,
+    enabled: Boolean = true,
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     val bottomSheetController =
@@ -40,6 +41,7 @@ fun LazyItemScope.PublishedRangeFilter(
 
     PublishedRangeFilter(
         filter = filter,
+        enabled = enabled,
         bottomSheetController = bottomSheetController,
         showDatePicker = showDatePicker,
         onDismissDatePicker = { showDatePicker = false },
@@ -50,7 +52,7 @@ fun LazyItemScope.PublishedRangeFilter(
         },
         getPublishedRangeText = {
             publishedRangeTextResource(it)
-        }
+        },
     )
 }
 
@@ -62,17 +64,15 @@ private fun LazyItemScope.PublishedRangeFilter(
     onShowDatePicker: () -> Unit,
     onDismissDatePicker: () -> Unit,
     onFilterUpdated: (RssPostFilter.PublishedRange) -> Unit,
-    getPublishedRangeText: (RssPostFilter.PublishedRange) -> TextResource?
+    getPublishedRangeText: (RssPostFilter.PublishedRange) -> TextResource?,
+    enabled: Boolean,
 ) {
-
-    if (showDatePicker) {
+    if (showDatePicker && enabled) {
         val state = rememberDateRangePickerState(
             yearRange = 1970..LocalDate.now().year,
             selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                    return utcTimeMillis <= Clock.System.now().toEpochMilliseconds()
-                }
-            }
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis <= Clock.System.now().toEpochMilliseconds()
+            },
         )
         val coroutineScope = rememberCoroutineScope()
         DPDateRangePickerDialog(
@@ -82,8 +82,8 @@ private fun LazyItemScope.PublishedRangeFilter(
                 onFilterUpdated(
                     filter.copy(
                         min = min.toLocalDateTime(),
-                        max = max.toLocalDateTime()
-                    )
+                        max = max.toLocalDateTime(),
+                    ),
                 )
             },
             onDateRangeCleared = {
@@ -93,12 +93,14 @@ private fun LazyItemScope.PublishedRangeFilter(
         )
     }
 
-    PublishedRangeOptionBottomSheet(
-        bottomSheetController = bottomSheetController,
-        onShowDatePicker = onShowDatePicker,
-        onFilterUpdated = onFilterUpdated,
-        filter = filter
-    )
+    if (enabled) {
+        PublishedRangeOptionBottomSheet(
+            bottomSheetController = bottomSheetController,
+            onShowDatePicker = onShowDatePicker,
+            onFilterUpdated = onFilterUpdated,
+            filter = filter,
+        )
+    }
 
     val label = remember(filter) {
         getPublishedRangeText(filter)
@@ -107,7 +109,8 @@ private fun LazyItemScope.PublishedRangeFilter(
     OptionChip(
         onClick = { bottomSheetController.show() },
         label = label.asString(),
-        selected = filter.min != null && filter.max != null
+        selected = filter.min != null && filter.max != null,
+        enabled = enabled,
     )
 }
 

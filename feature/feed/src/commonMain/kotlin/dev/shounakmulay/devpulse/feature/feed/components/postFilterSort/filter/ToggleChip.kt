@@ -17,18 +17,24 @@ import dev.shounakmulay.devpulse.core.designsystem.compose.Preview
 import dev.shounakmulay.devpulse.core.designsystem.icon.DPIcons
 
 @Composable
-internal fun LazyItemScope.ToggleChip(name: String, selected: Boolean?, onToggled: () -> Unit) {
+internal fun LazyItemScope.ToggleChip(
+    name: String,
+    selected: Boolean?,
+    enabled: Boolean = true,
+    onToggled: () -> Unit,
+) {
     FilterChip(
         modifier = Modifier.animateItem(),
         colors = FilterChipDefaults.elevatedFilterChipColors(),
         selected = selected ?: false,
+        enabled = enabled,
         shape = MaterialTheme.shapes.large,
         trailingIcon = {
             if (selected == true) {
                 Icon(
                     modifier = Modifier.size(16.dp),
                     imageVector = DPIcons.Check,
-                    contentDescription = ""
+                    contentDescription = "",
                 )
             }
         },
@@ -36,7 +42,7 @@ internal fun LazyItemScope.ToggleChip(name: String, selected: Boolean?, onToggle
         label = {
             DPTextView(
                 text = name,
-                variant = DPTextViewVariant.LabelMedium
+                variant = DPTextViewVariant.LabelMedium,
             )
         },
     )

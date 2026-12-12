@@ -18,7 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,8 +29,11 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.shounakmulay.devpulse.core.designsystem.components.DPContentFeedback
+import dev.shounakmulay.devpulse.core.designsystem.components.DPFeedbackAction
 import dev.shounakmulay.devpulse.core.designsystem.components.DPIconButton
 import dev.shounakmulay.devpulse.core.designsystem.components.DPIconButtonVariant
+import dev.shounakmulay.devpulse.core.designsystem.components.DPLinearProgressIndicator
 import dev.shounakmulay.devpulse.core.designsystem.components.DPSectionDivider
 import dev.shounakmulay.devpulse.core.designsystem.components.DPTextDot
 import dev.shounakmulay.devpulse.core.designsystem.components.DPTextView
@@ -37,6 +43,7 @@ import dev.shounakmulay.devpulse.core.designsystem.theme.DPSize
 import dev.shounakmulay.devpulse.core.designsystem.theme.LocalDPSpacing
 import dev.shounakmulay.devpulse.core.domain.models.common.UUID
 import dev.shounakmulay.devpulse.core.navigation.scene.listDetail.LocalExpandableDetailPaneContext
+import dev.shounakmulay.devpulse.core.resources.stringRes
 import dev.shounakmulay.devpulse.core.ui.image.DPFeedImage
 import dev.shounakmulay.devpulse.core.ui.image.DPImage
 import dev.shounakmulay.devpulse.core.ui.sharing.rememberSharingService
@@ -45,49 +52,102 @@ import dev.shounakmulay.devpulse.feature.feed.components.postRead.PostReadMenu
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeedPost
 import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.components.markdown.DPMarkdown
 import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.PostDetailScreenState
-import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.readerBodyMarkdown
+import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.PostDetailScreenSection
+import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.ReaderBody
+import dev.shounakmulay.devpulse.feature.feed.screens.postdetail.ui.model.recovery
+import devpulse.core.resources.generated.resources.reader_extracted_missing
+import devpulse.core.resources.generated.resources.reader_open_web_view
+import devpulse.core.resources.generated.resources.reader_read_failed
+import devpulse.core.resources.generated.resources.reader_rss_missing
+import devpulse.core.resources.generated.resources.reader_view_extracted
+import devpulse.core.resources.generated.resources.reader_view_rss
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun PostDetailContent(
     state: PostDetailScreenState,
     onReadChanged: (UUID, Boolean) -> Unit = { _, _ -> },
-    onContentAvailable: () -> Unit = {},
+    onContentAvailable: (PostDetailScreenSection) -> Unit,
     listState: LazyListState,
     onBookmarkChanged: (Boolean) -> Unit,
-    onOpenInWebView: (String) -> Unit,
+    onOpenInBrowser: (String) -> Unit,
+    onOpenWebView: (String) -> Unit,
+    onSectionSelected: (PostDetailScreenSection) -> Unit,
     onOpenContentTextSettings: () -> Unit,
     onImageClick: (link: String) -> Unit,
     onNavigateToFeed: (UUID) -> Unit,
 ) {
-    val markdown = readerBodyMarkdown(
-        section = state.selectedSection,
-        article = state.content?.content,
-        rss = state.rssContent?.content,
-        description = state.post?.summary,
-    )
-    LaunchedEffect(markdown, state.post?.id) {
-        if (state.post != null && markdown.isNotBlank()) onContentAvailable()
+    val header: LazyListScope.() -> Unit = {
+        postDetailContentHeader(
+            post = state.post,
+            onImageClick = onImageClick,
+            onFeedClick = onNavigateToFeed,
+        )
+        postDetailContentHeaderActions(
+            onReadChanged = onReadChanged,
+            post = state.post,
+            onBookmarkChanged = onBookmarkChanged,
+            onOpenInBrowser = onOpenInBrowser,
+            onOpenContentTextSettings = onOpenContentTextSettings,
+        )
     }
 
+    val section = state.selectedSection
+    val body = state.selectedBody
     DPMarkdown(
-        markdown = markdown,
+        markdown = (body as? ReaderBody.Readable)?.markdown.orEmpty(),
+        header = header,
         listState = listState,
-        header = {
-            postDetailContentHeader(
-                post = state.post,
-                onImageClick = onImageClick,
-                onFeedClick = onNavigateToFeed,
-            )
-            postDetailContentHeaderActions(
-                onReadChanged = onReadChanged,
-                post = state.post,
-                onBookmarkChanged = onBookmarkChanged,
-                onOpenInWebView = onOpenInWebView,
-                onOpenContentTextSettings = onOpenContentTextSettings,
-            )
-        },
-        footer = { },
         onImageClick = onImageClick,
+        onRendered = {
+            if (state.post != null && state.autoReadPending) onContentAvailable(section)
+        },
+        feedback = { parseFailed ->
+            if (body == ReaderBody.Loading || (body is ReaderBody.Readable && !parseFailed)) {
+                DPLinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
+                ReaderBodyFeedback(
+                    section = section,
+                    failed = body == ReaderBody.Failed || parseFailed,
+                    publisherUrl = state.post?.articleUrl,
+                    onSectionSelected = onSectionSelected,
+                    onOpenWebView = onOpenWebView,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun ReaderBodyFeedback(
+    section: PostDetailScreenSection,
+    failed: Boolean,
+    publisherUrl: String?,
+    onSectionSelected: (PostDetailScreenSection) -> Unit,
+    onOpenWebView: (String) -> Unit,
+) {
+    val recovery = section.recovery(publisherUrl)
+    DPContentFeedback(
+        icon = if (failed) DPIcons.Failed else DPIcons.Article,
+        title = stringResource(
+            when {
+                failed -> stringRes.reader_read_failed
+                section == PostDetailScreenSection.RSS -> stringRes.reader_rss_missing
+                else -> stringRes.reader_extracted_missing
+            },
+        ),
+        primaryAction = DPFeedbackAction(
+            label = stringResource(
+                when (recovery.section) {
+                    PostDetailScreenSection.RSS -> stringRes.reader_view_rss
+                    PostDetailScreenSection.EXTRACTED -> stringRes.reader_view_extracted
+                },
+            ),
+            onClick = { onSectionSelected(recovery.section) },
+        ),
+        secondaryAction = recovery.publisherUrl?.let { url ->
+            DPFeedbackAction(label = stringResource(stringRes.reader_open_web_view), onClick = { onOpenWebView(url) })
+        },
     )
 }
 
@@ -95,11 +155,12 @@ private fun LazyListScope.postDetailContentHeaderActions(
     onReadChanged: (UUID, Boolean) -> Unit,
     post: UIFeedPost?,
     onBookmarkChanged: (Boolean) -> Unit,
-    onOpenInWebView: (String) -> Unit,
+    onOpenInBrowser: (String) -> Unit,
     onOpenContentTextSettings: () -> Unit,
 ) {
     if (post == null) return
     stickyHeader {
+        var menuExpanded by remember(post.id) { mutableStateOf(false) }
         val expandablePaneContext = LocalExpandableDetailPaneContext.current
 
         DPSectionDivider(shape = RectangleShape) {
@@ -153,6 +214,8 @@ private fun LazyListScope.postDetailContentHeaderActions(
 
                     PostReadMenu(
                         post = post,
+                        expanded = menuExpanded,
+                        onExpandedChange = { menuExpanded = it },
                         onReadChanged = onReadChanged,
                         onShare = {
                             sharingService.share(
@@ -161,7 +224,7 @@ private fun LazyListScope.postDetailContentHeaderActions(
                             )
                         },
                         onOpenInBrowser = {
-                            post.articleUrl?.let { url -> onOpenInWebView(url) }
+                            post.articleUrl?.let { url -> onOpenInBrowser(url) }
                         },
                     )
                 }

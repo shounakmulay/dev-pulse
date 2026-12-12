@@ -32,7 +32,8 @@ captures
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
 /.antigravitycli/
-.specify/
+/.claude/settings.local.json
+/.cursor/plans/
 /.agents/*
 !/.agents/skills/
 /.agents/skills/*
@@ -46,5 +47,8 @@ node_modules/
 !/.agents/skills/change-platform/
 !/.agents/skills/test-change/
 !/.agents/skills/verify-change/
-!/.agents/skills/ktlint-fix/
 /.codegraph/
+
+# Firebase client configuration (supply locally; injected only for release CI)
+**/google-services.json
+**/GoogleService-Info.plist

@@ -20,10 +20,9 @@ import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedInteractor
 import dev.shounakmulay.devpulse.feature.feed.interactor.post.PostInteractor
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeed
 import devpulse.core.resources.generated.resources.telemetry_error
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 import org.orbitmvi.orbit.syntax.Syntax
@@ -52,13 +51,12 @@ class FeedViewModel(
         }
     }
 
-    private fun saveTelemetryConsent(event: FeedScreenEvent.SaveTelemetryConsent) = intent {
+    private fun setAnalyticsEnabled(event: FeedScreenEvent.SetAnalyticsEnabled) = intent {
         if (state.isSavingTelemetryConsent || !state.isTelemetryConsentLoaded) return@intent
         setState { copy(isSavingTelemetryConsent = true) }
-        val consent = DPAnalyticsConsent(
-            crashReporting = event.crashReporting,
-            usageAnalytics = event.performanceMetrics,
-            performanceMetrics = event.performanceMetrics,
+        val consent = (state.telemetryConsent ?: DPAnalyticsConsent()).copy(
+            usageAnalytics = event.enabled,
+            performanceMetrics = event.enabled,
         )
         setTelemetryConsentUseCase(consent).onFailure {
             postEffect(FeedScreenEffect.ShowToast(TextResource.fromStringRes(stringRes.telemetry_error)))
@@ -68,35 +66,25 @@ class FeedViewModel(
 
     override fun createStateSerializer() = FeedScreenState.serializer()
 
-    val pinnedAndRecentFeeds = feedInteractor
-        .getPinnedAndRecentsUIFeedFlow()
-        .onEach {
-            setState {
-                copy(
-                    isFeedLoading = false,
+    override fun bindStateSources(stateSubscriptionScope: CoroutineScope) {
+        feedInteractor.observePinnedAndRecentFeeds()
+            .onEach { result ->
+                result.fold(
+                    onSuccess = { items -> setState { copy(feeds = items, feedsReadFailed = false) } },
+                    onFailure = { setState { copy(feedsReadFailed = true) } },
                 )
             }
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly,
-            initialValue = persistentListOf(),
-        )
+            .launchIn(stateSubscriptionScope)
 
-    val recentArticles = postInteractor
-        .getRecentArticlesFlow()
-        .onEach {
-            setState {
-                copy(
-                    isArticlesLoading = false,
+        postInteractor.observeRecentArticles()
+            .onEach { result ->
+                result.fold(
+                    onSuccess = { items -> setState { copy(articles = items, articlesReadFailed = false) } },
+                    onFailure = { setState { copy(articlesReadFailed = true) } },
                 )
             }
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly,
-            initialValue = persistentListOf(),
-        )
+            .launchIn(stateSubscriptionScope)
+    }
 
     private fun setPostRead(postId: UUID, isRead: Boolean) {
         intent {
@@ -106,7 +94,11 @@ class FeedViewModel(
 
     override fun onEvent(event: FeedScreenEvent) {
         when (event) {
-            is FeedScreenEvent.SaveTelemetryConsent -> saveTelemetryConsent(event)
+            is FeedScreenEvent.OpenInBrowser -> intent {
+                postEffect(FeedScreenEffect.OpenInBrowser(postInteractor.getBrowserOpeningTarget(event.url)))
+            }
+
+            is FeedScreenEvent.SetAnalyticsEnabled -> setAnalyticsEnabled(event)
 
             is FeedScreenEvent.SetPostRead -> setPostRead(event.postId, event.isRead)
 
@@ -183,7 +175,7 @@ class FeedViewModel(
             option = option,
             onShare = { postEffect(FeedScreenEffect.Share(it)) },
             onShowToast = { postEffect(FeedScreenEffect.ShowToast(it)) },
-            onNavigateBack = {},
+            onFeedDeleted = { postEffect(FeedScreenEffect.FeedDeleted(it)) },
         )
     }
 }

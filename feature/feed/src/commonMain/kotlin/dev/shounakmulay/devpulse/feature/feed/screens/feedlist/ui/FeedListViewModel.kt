@@ -14,6 +14,8 @@ import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.toFeedOptio
 import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedListInteractor
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeed
 import dev.shounakmulay.devpulse.feature.feed.screens.feedlist.ui.model.UISelectedTab
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
@@ -29,16 +31,22 @@ class FeedListViewModel(
 
     override fun createStateSerializer() = FeedListScreenState.serializer()
 
+    private val appliedSearch = MutableStateFlow<String?>(null)
+    internal val appliedSearchQuery = appliedSearch.asStateFlow()
+
     val uiFeedsFlow = feedListInteractor.getUIFeedsFlow(
         sources = state.map { it.feedListSource },
         searchQueries = state.map { it.searchQuery },
+        onSearchApplied = { appliedSearch.value = it },
     )
         .cachedIn(viewModelScope)
 
     override fun onEvent(event: FeedListScreenEvent) {
         when (event) {
             is FeedListScreenEvent.OnSearchQueryChanged -> onSearchQueryChanged(event)
+
             FeedListScreenEvent.ConfirmDelete -> confirmDelete()
+
             FeedListScreenEvent.DismissDelete -> intent {
                 if (state.feedOptions is FeedOptionsState.ConfirmingDelete) {
                     setState { copy(feedOptions = null) }
@@ -47,12 +55,15 @@ class FeedListViewModel(
 
             is FeedListScreenEvent.OnFeedOptionSelected -> selectFeedOption(
                 event.feedId,
-                event.menuItem
+                event.menuItem,
             )
 
             is FeedListScreenEvent.OnShowFeedOptions -> showFeedOptions(event.feed)
+
             is FeedListScreenEvent.HideFeedOptions -> dismissFeedOptions(event.feedId)
+
             is FeedListScreenEvent.TogglePinned -> onTogglePinned(event.id, event.pinned)
+
             is FeedListScreenEvent.SelectTab -> onTabSelected(event.tab)
         }
     }
@@ -108,7 +119,7 @@ class FeedListViewModel(
             option = option,
             onShare = { postEffect(FeedListScreenEffect.Share(it)) },
             onShowToast = { postEffect(FeedListScreenEffect.ShowToast(it)) },
-            onNavigateBack = {},
+            onFeedDeleted = { postEffect(FeedListScreenEffect.FeedDeleted(it)) },
         )
     }
 }

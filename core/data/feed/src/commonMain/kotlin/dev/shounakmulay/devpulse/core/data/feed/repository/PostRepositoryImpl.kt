@@ -55,10 +55,11 @@ class PostRepositoryImpl(
     private val devPulseNetworkClient: DevPulseNetworkClient,
     private val devPulseUrlHelper: DevPulseUrlHelper,
     private val markdownConverter: HtmlToMarkdownConverter,
-    private val transactionAccessor: DevPulseDatabaseTransactionAccessor
+    private val transactionAccessor: DevPulseDatabaseTransactionAccessor,
 ) : PostRepository {
     override fun getPost(id: UUID): Flow<RssPostWithFeedIdentityAndSearch> {
-        return feedPostDao.observePost(uuidMapper.fromUuid(id)).map { post ->
+        val postFlow = feedPostDao.observePost(uuidMapper.fromUuid(id))
+        return postFlow.map { post ->
             post.toRssPostWithFeedIdentity()
         }
     }
@@ -69,14 +70,14 @@ class PostRepositoryImpl(
 
     override fun observePosts(
         query: RssPostQuery,
-        pagingConfig: PagingConfig
+        pagingConfig: PagingConfig,
     ): Flow<PagingData<RssPostWithFeedIdentityAndSearch>> {
         val query = rssPostQueryMapper.fromPostQueryMapper(query)
         return Pager(
             config = pagingConfig,
             pagingSourceFactory = {
                 feedPostPagingSourceProvider.getFeedPostPagingSource(query)
-            }
+            },
         )
             .flow
             .map { pagingData ->
@@ -87,7 +88,8 @@ class PostRepositoryImpl(
     }
 
     override fun observeRecentPosts(maxCount: Int): Flow<List<RssPostWithFeedIdentityAndSearch>> {
-        return feedPostDao.observeRecentPosts(maxCount).map {
+        val recentPosts = feedPostDao.observeRecentPosts(maxCount)
+        return recentPosts.map {
             it.map { post ->
                 post.toRssPostWithFeedIdentity()
             }
@@ -104,36 +106,39 @@ class PostRepositoryImpl(
 
     override suspend fun fetchPostContentUseCase(
         postId: UUID,
-        type: RssFeedPostContentType
+        type: RssFeedPostContentType,
     ): RssParsedPostContent = withContext(dispatcherProvider.defaultDispatcher) {
         val post = feedPostDao.getPost(uuidMapper.fromUuid(postId))
-        val link = requireNotNull(post?.link)
-        val html = devPulseNetworkClient.get(
+        val link = post?.link?.takeIf(String::isNotBlank)
+            ?: return@withContext RssParsedPostContent(html = null, markdown = null)
+        val response = devPulseNetworkClient.get(
             url = link,
             headers = mapOf(
-                HttpHeaders.USER_AGENT to HttpUserAgent.BROWSER
-            )
-        ).bodyAsText()
+                HttpHeaders.USER_AGENT to HttpUserAgent.BROWSER,
+            ),
+        )
+        check(response.status in 200..299) { "Publisher page returned HTTP ${response.status}" }
+        val html = response.bodyAsText()
         val baseUrl = devPulseUrlHelper.getBaseUrl(link)
         val articleHtml = articleExtractor.extract(
             html = html,
-            baseUrl = baseUrl
+            baseUrl = baseUrl,
         )?.content
         val markdown = articleHtml?.let { convertToMarkdownString(it) }
 
         RssParsedPostContent(
             html = articleHtml,
-            markdown = markdown
+            markdown = markdown,
         )
     }
 
     override suspend fun getPostContent(
         postId: UUID,
-        type: RssFeedPostContentType
+        type: RssFeedPostContentType,
     ): RssFeedPostContent? {
         val content = postContentDao.getPostContents(
             postId = uuidMapper.fromUuid(postId),
-            type = rssPostContentMapper.fromPostContentType(type)
+            type = rssPostContentMapper.fromPostContentType(type),
         )
 
         return content?.let {
@@ -154,7 +159,7 @@ class PostRepositoryImpl(
         }
         transactionAccessor.writeTransaction {
             postContentDao.upsertPostContent(
-                rssPostContentMapper.fromRssPostContent(content)
+                rssPostContentMapper.fromRssPostContent(content),
             )
             if (content.type == RssFeedPostContentType.HTML) {
                 postContentDao.deletePostContentFts(uuidMapper.fromUuid(content.postId))
@@ -164,7 +169,7 @@ class PostRepositoryImpl(
                     rssPostContentMapper.fromRssPostContentToFts(
                         postId = content.postId,
                         ftsContent = ftsContent,
-                    )
+                    ),
                 )
             }
         }
@@ -172,17 +177,16 @@ class PostRepositoryImpl(
 
     override suspend fun getPostRssEncodedContent(
         postId: UUID,
-        type: RssFeedPostContentType
+        type: RssFeedPostContentType,
     ): RssFeedPostContent? {
         require(
             type in setOf(
                 RssFeedPostContentType.RSS_HTML,
-                RssFeedPostContentType.RSS_MARKDOWN
-            )
+                RssFeedPostContentType.RSS_MARKDOWN,
+            ),
         ) {
             "Invalid post content type: $type"
         }
-
 
         val localId = uuidMapper.fromUuid(postId)
         val post = feedPostDao.getPost(localId) ?: return null
@@ -192,14 +196,14 @@ class PostRepositoryImpl(
                 RssFeedPostContent(
                     postId = postId,
                     type = type,
-                    content = encodedHtmlContent
+                    content = encodedHtmlContent,
                 )
             }
 
             RssFeedPostContentType.RSS_MARKDOWN -> {
                 val localContent = postContentDao.getPostContents(
                     postId = localId,
-                    type = rssPostContentMapper.fromPostContentType(type)
+                    type = rssPostContentMapper.fromPostContentType(type),
                 ) ?: return null
                 rssPostContentMapper.toRssPostContent(localContent)
             }
@@ -217,12 +221,13 @@ class PostRepositoryImpl(
         val markdown = convertToMarkdownString(html)
         return RssParsedPostContent(
             html = null,
-            markdown = markdown
+            markdown = markdown,
         )
     }
 
     override suspend fun getLatestPostPublishedTimeForFeed(feedId: UUID): Long? {
-        return feedPostDao.getLatestPostPublishedTimeForFeed(uuidMapper.fromUuid(feedId))
+        val localId = uuidMapper.fromUuid(feedId)
+        return feedPostDao.getLatestPostPublishedTimeForFeed(localId)
     }
 
     private suspend fun convertToMarkdownString(html: String): String? {
@@ -231,10 +236,11 @@ class PostRepositoryImpl(
     }
 
     private fun LocalRssPostWithFeedAndSearch.toRssPostWithFeedIdentity(): RssPostWithFeedIdentityAndSearch {
-        return rssPostMapper.toRssPostWithFeedIdentity(
+        val postWithFeed = rssPostMapper.toRssPostWithFeedIdentity(
             post = rssPostMapper.toRssFeedPost(post),
-            identity = rssFeedMapper.toRssIdentity(feed)
-        ).copy(
+            identity = rssFeedMapper.toRssIdentity(feed),
+        )
+        return postWithFeed.copy(
             postState = PostUserState(
                 isRead = postState.isRead,
                 bookmarked = postState.bookmarked,
@@ -244,9 +250,9 @@ class PostRepositoryImpl(
                 RssPostSearchHighlights(
                     highlightedTitle = it.highlightedTitle,
                     highlightedDescription = it.highlightedDescription,
-                    highlightedContent = it.highlightedContent
+                    highlightedContent = it.highlightedContent,
                 )
-            }
+            },
         )
     }
 }

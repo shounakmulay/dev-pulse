@@ -5,7 +5,7 @@ description: Use when adding a new DevPulse KMP feature module, tab or top-level
 
 # Add a feature
 
-Read AGENTS.md, CONTEXT.md, settings.gradle.kts, Modules.kt and the current feature/settings build and DI entry points. Define the feature boundary, route, observable behavior and acceptance checks. Reuse installed dependencies and avoid unrelated module cleanup.
+Read AGENTS.md, [the DevPulse glossary](../../../docs/agents/CONTEXT.md), settings.gradle.kts, Modules.kt and the current feature/settings build and DI entry points. Define the feature boundary, route, observable behavior and acceptance checks. Reuse installed dependencies and avoid unrelated module cleanup.
 
 1. Add a Modules.Feature constant in `buildSrc/src/main/kotlin/dev/shounakmulay/devpulse/buildsrc/constants/Modules.kt` and include the module in settings.gradle.kts.
 2. Use the current devpulse.kmp.library.compose convention plugin and inspect feature/settings/build.gradle.kts for target/source-set configuration. Enable only the host/device test targets actually needed; do not use assemble as a default verification task because it can invoke native/link tasks and tracked config generation.

@@ -12,12 +12,14 @@ import kotlinx.serialization.Transient
 @Serializable
 @Immutable
 data class FeedDetailScreenState(
+    @Transient
     val isLoading: Boolean = true,
     val searchQuery: String = "",
     @Transient
     val feed: RssFeed? = null,
+    @Transient
     val uiFeed: UIFeed? = null,
     @Transient
     val feedOptions: FeedOptionsState? = null,
-    val feedPostListItemVariant: FeedsPostListItemVariant = FeedsPostListItemVariant.DEFAULT
+    val feedPostListItemVariant: FeedsPostListItemVariant = FeedsPostListItemVariant.DEFAULT,
 ) : ScreenState

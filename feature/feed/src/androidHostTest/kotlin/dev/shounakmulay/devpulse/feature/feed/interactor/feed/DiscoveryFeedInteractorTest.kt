@@ -37,7 +37,12 @@ import dev.shounakmulay.devpulse.feature.feed.model.UIDiscoveryFeedImportState
 import dev.shounakmulay.devpulse.feature.feed.screens.addfeed.ui.service.FeedImportBackgroundProcessLauncher
 import dev.shounakmulay.devpulse.feature.feed.screens.browsefeed.ui.BrowseFeedsScreenEvent
 import dev.shounakmulay.devpulse.feature.feed.screens.browsefeed.ui.BrowseFeedsViewModel
+import dev.shounakmulay.devpulse.feature.feed.screens.browsefeed.ui.DiscoveryCatalogStatus
+import dev.shounakmulay.devpulse.feature.feed.screens.browsefeedcollection.ui.BrowseFeedCollectionContent
+import dev.shounakmulay.devpulse.feature.feed.screens.browsefeedcollection.ui.BrowseFeedCollectionScreenEvent
+import dev.shounakmulay.devpulse.feature.feed.screens.browsefeedcollection.ui.BrowseFeedCollectionViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -140,6 +145,95 @@ class DiscoveryFeedInteractorTest {
 
         assertTrue(fixture.enqueueImport(FeedId).isFailure)
         assertEquals(emptyList(), fixture.events)
+    }
+
+    @Test
+    fun `Given a catalog read throws When Discovery opens Then failure is available for retry feedback`() = runTest {
+        val fixture = Fixture(UnconfinedTestDispatcher(testScheduler))
+        val failure = IllegalStateException("catalog unavailable")
+        fixture.repository.shelves = flow { throw failure }
+
+        val result = fixture.interactor.observeCollectionShelves().first()
+
+        assertSame(failure, result.exceptionOrNull())
+    }
+
+    @Test
+    fun `Given catalog read fails after showing a shelf When retried Then a completed empty catalog is available`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        startKoin { modules(module { factory { SavedStateHandle() } }) }
+        val fixture = Fixture(dispatcher)
+        val readFails = CompletableDeferred<Unit>()
+        fixture.repository.shelves = flow {
+            emit(listOf(FeedDiscoveryCollectionShelf(
+                collection = FeedDiscoveryCollection(UUID("collection"), "Kotlin", "Kotlin feeds", 1),
+                feeds = listOf(feed()),
+            )))
+            readFails.await()
+            throw IllegalStateException("catalog unavailable")
+        }
+        val viewModel = BrowseFeedsViewModel(
+            discoveryFeedInteractor = fixture.interactor,
+            enqueueFeedDiscoveryImportUseCase = fixture.enqueueImport,
+            feedImportBackgroundProcessLauncher = object : FeedImportBackgroundProcessLauncher {
+                override suspend fun launch() = Unit
+            },
+            logger = DPLog.tag("DiscoveryCatalogTest"),
+        )
+        try {
+            backgroundScope.launch(dispatcher) { viewModel.container.refCountStateFlow.collect {} }
+            runCurrent()
+            assertEquals(DiscoveryCatalogStatus.Ready, viewModel.state.value.catalogStatus)
+
+            readFails.complete(Unit)
+            runCurrent()
+            assertEquals(DiscoveryCatalogStatus.Failed, viewModel.state.value.catalogStatus)
+            assertEquals("Kotlin Weekly", viewModel.state.value.collectionShelves.single().feeds.single().title)
+
+            fixture.repository.shelves = flowOf(emptyList())
+            viewModel.onEvent(BrowseFeedsScreenEvent.RetryCatalogRead)
+            runCurrent()
+            assertEquals(DiscoveryCatalogStatus.Ready, viewModel.state.value.catalogStatus)
+            assertTrue(viewModel.state.value.collectionShelves.isEmpty())
+        } finally {
+            viewModel.viewModelScope.cancel()
+            stopKoin()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun `Given collection lookup fails When retried Then missing and failure stay distinct`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        startKoin { modules(module { factory { SavedStateHandle() } }) }
+        val fixture = Fixture(dispatcher)
+        val collectionId = UUID("collection")
+        fixture.repository.collection = flow { throw IllegalStateException("lookup failed") }
+        val viewModel = BrowseFeedCollectionViewModel(
+            collectionId = collectionId,
+            discoveryFeedInteractor = fixture.interactor,
+            enqueueFeedDiscoveryImportUseCase = fixture.enqueueImport,
+            feedImportBackgroundProcessLauncher = object : FeedImportBackgroundProcessLauncher {
+                override suspend fun launch() = Unit
+            },
+            logger = DPLog.tag("DiscoveryCollectionTest"),
+        )
+        try {
+            backgroundScope.launch(dispatcher) { viewModel.container.refCountStateFlow.collect {} }
+            runCurrent()
+            assertEquals(BrowseFeedCollectionContent.Failed, viewModel.state.value.content)
+
+            fixture.repository.collection = flowOf(null)
+            viewModel.onEvent(BrowseFeedCollectionScreenEvent.RetryCollectionRead)
+            runCurrent()
+            assertEquals(BrowseFeedCollectionContent.Missing, viewModel.state.value.content)
+        } finally {
+            viewModel.viewModelScope.cancel()
+            stopKoin()
+            Dispatchers.resetMain()
+        }
     }
 
     @Test
@@ -326,8 +420,8 @@ class DiscoveryFeedInteractorTest {
             dispatcherProvider = dispatchers,
         )
         val interactor = DiscoveryFeedInteractor(
-            observeFeedDiscoveryCollectionShelvesUseCase = ObserveFeedDiscoveryCollectionShelvesUseCase(repository),
-            observeFeedDiscoveryCollectionUseCase = ObserveFeedDiscoveryCollectionUseCase(repository),
+            observeFeedDiscoveryCollectionShelvesUseCase = ObserveFeedDiscoveryCollectionShelvesUseCase(repository, dispatchers),
+            observeFeedDiscoveryCollectionUseCase = ObserveFeedDiscoveryCollectionUseCase(repository, dispatchers),
             observeFeedDiscoveryFeedUseCase = ObserveFeedDiscoveryFeedUseCase(repository),
             getPaginatedFeedDiscoveryFeedsUseCase = GetPaginatedFeedDiscoveryFeedsUseCase(repository),
             extractInitialsUseCase = ExtractInitialsUseCase(),
@@ -348,8 +442,10 @@ class DiscoveryFeedInteractorTest {
         override suspend fun getDiscoverySeed(seedFilePath: String): DiscoverySeedData = error("Unused")
         override suspend fun initialiseWithSeed(seed: DiscoverySeedData) = Unit
         override suspend fun refresh() = Unit
-        override fun observeCollectionShelves(previewCount: Int): Flow<List<FeedDiscoveryCollectionShelf>> = flowOf(emptyList())
-        override fun observeCollection(collectionId: UUID): Flow<FeedDiscoveryCollection?> = flowOf(null)
+        var shelves: Flow<List<FeedDiscoveryCollectionShelf>> = flowOf(emptyList())
+        override fun observeCollectionShelves(previewCount: Int): Flow<List<FeedDiscoveryCollectionShelf>> = shelves
+        var collection: Flow<FeedDiscoveryCollection?> = flowOf(null)
+        override fun observeCollection(collectionId: UUID): Flow<FeedDiscoveryCollection?> = collection
         override fun observeFeed(feedId: UUID): Flow<FeedDiscoveryFeed?> = feedState(feedId)
         override fun observeFeeds(query: FeedDiscoveryQuery, pagingConfig: PagingConfig): Flow<PagingData<FeedDiscoveryFeed>> {
             requests += QueryRequest(query, pagingConfig)

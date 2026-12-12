@@ -22,7 +22,7 @@ Read [plan-change](../plan-change/SKILL.md), AGENTS.md's schema policy and the c
 
 ## Implement
 
-Use the existing DAO -> repository -> use-case -> observation path. Preserve publisher fields, user-controlled state and stable local IDs according to CONTEXT.md. Name the columns each write owns. Prefer an explicit column update over an upsert that overwrites unrelated ownership.
+Use the existing DAO -> repository -> use-case -> observation path. Preserve publisher fields, user-controlled state and stable local IDs according to [the DevPulse glossary](../../../docs/agents/CONTEXT.md). Name the columns each write owns. Prefer an explicit column update over an upsert that overwrites unrelated ownership.
 
 Keep related writes in writeTransaction; use readTransaction when a consistent multi-read view is required. Keep network calls outside database transactions. Preserve foreign keys, deletion effects, FTS synchronization and invalidation of all observed tables. Bind user values; do not interpolate search text, URLs or IDs into SQL.
 

@@ -1,6 +1,6 @@
 # DevPulse agent guidance
 
-DevPulse is a Kotlin Multiplatform app for Android, iOS and Desktop. Read applicable scoped guidance, current code, callers and behavioral tests before editing. Use CONTEXT.md for domain vocabulary and distinguish intended behavior there from implemented behavior.
+DevPulse is a Kotlin Multiplatform app for Android, iOS and Desktop. Read applicable scoped guidance, current code, callers and behavioral tests before editing. Use the [DevPulse glossary](docs/agents/CONTEXT.md) for domain vocabulary and distinguish intended behavior there from implemented behavior.
 
 ## Implementation workflow
 
@@ -28,7 +28,7 @@ Read the relevant canonical skill under `.agents/skills/<name>/SKILL.md`:
 - `bash scripts/verify.sh --test :core:common dev.shounakmulay.devpulse.core.common.coroutines.SafeRunCatchingTest` runs one class; it does not verify consumers.
 - `--all` selects every module. `--strict` fails on omitted applicable checks. Android and iOS checks require `DEVPULSE_VERIFY_ANDROID=1` and `DEVPULSE_VERIFY_IOS=1` respectively. Device/UI verification remains manual.
 - The runner uses the local cached toolchain, runs offline, and installs nothing. Build configuration changes require re-auditing `scripts/verification.json`; do not merely bless changed digests.
-- Use `./gradlew qualityQuick` for Spotless/Detekt and `./gradlew qualityCheck` for production Android lint and JVM compilation. Kotlin test source sets are excluded by default; explicit `scripts/verify.sh --test MODULE CLASS` opts in to a JVM class. Run `./gradlew spotlessApply` only when formatting is intended. `ktlintCheck` and `ktlintFormat` do not exist. No architecture or dead-code gate is configured.
+- Use [verify-change](.agents/skills/verify-change/SKILL.md) to select Gradle checks. Both `qualityQuick` and `qualityCheck` include Detekt rule tests.
 - Report executed checks, baseline failures and missing platform verification. Compilation, whitespace checks, preview rendering and runtime interaction are distinct evidence.
 
 ## Ownership and standards
@@ -38,10 +38,9 @@ Read the relevant canonical skill under `.agents/skills/<name>/SKILL.md`:
 - Use `core/ui/src/commonMain/kotlin/dev/shounakmulay/devpulse/core/ui/viewmodel/MviViewModel.kt`, Orbit state/effects, EventHandler and `@KoinViewModel`. Screen states are immutable and serializable. Use cases own business decisions; screen coroutines must respect lifecycle cancellation.
 - Use annotated Koin modules. Compose the application graph at `composeApp/src/commonMain/kotlin/dev/shounakmulay/devpulse/di/DevPulseKoinApplication.kt`.
 - Use DP-prefixed components from `core/designsystem`. If a required component is missing, ask before using raw Material3 primitives. Tokens come from DPTheme. Read spacing through `LocalDPSpacing.current`; do not access `DPTheme.spacing`, instantiate `DPSpacing`, or hardcode spacing values in UI code.
-- Routes live in `core/navigation/src/commonMain/kotlin/dev/shounakmulay/devpulse/core/navigation/Screen.kt` and are serializable NavKey types. Inspect current Navigator and entry metadata before changing list/detail behavior; do not copy stale route samples.
+- Routes live in `core/navigation/src/commonMain/kotlin/dev/shounakmulay/devpulse/core/navigation/Screen.kt` and are serializable NavKey types. Register every new back-stack route in `navigationSerializersConfig` in `NavigationState.kt` and test its serialization and restoration. Inspect current Navigator and entry metadata before changing list/detail behavior; do not copy stale route samples.
 - Keep Ktor types inside `core/network`. Feed persistence, transactions, paging, FTS and exported schemas live in `core/data/db`; repository behavior lives in `core/data/feed`.
 - New shared code belongs in commonMain; use platform source sets for native APIs and expect/actual only where needed. Source-set and test availability come from build configuration.
-
 - Prefer val and immutable state updated with copy. Do not use Any. Use named arguments for 3+ parameters or non-obvious booleans; prefer when for sealed types or 3+ conditions.
 - Use cases alone wrap ordinary failures in Kotlin Result or Flow<Result<T>> using DispatcherProvider.runCachingOnIO/runCatchingOnDefault or flowCachingOnDefault. Repositories and all lower layers return plain values/Unit/Flow<T>, throw on failure and never catch or construct Result. Preserve cancellation. Mock external boundaries only; use Given-When-Then tests with observable assertions.
 - Do not add comments except for non-obvious math, unintuitive platform workarounds or intentional deviations that resemble bugs. Do not create Markdown files explaining code changes.
@@ -55,3 +54,7 @@ The entity/user-state redesign for read and unread posts establishes a one-time 
 After that baseline is established, every schema change requires a version increment, a new exported schema, and a registered, tested migration. Keep established schema exports immutable. This includes indexes, foreign keys, FTS configuration and custom triggers even when Room annotations do not capture them. Do not reset the baseline again or use destructive migration fallback. Normal data writes within an unchanged schema do not require a migration.
 
 When the user invokes /poteto-mode, asks for poteto's style, or the task needs rigorous engineering playbooks, read the poteto-mode SKILL.md in full including its Principles index. Match its playbook and follow its autonomy and writing guidance. Resume the poteto-agent custom agent for poteto-mode work rather than spawning a generic sibling.
+
+## Agent skills
+
+Use the [GitHub workflow](docs/agents/issue-tracker.md) for specs, issue updates, stacked PR review, and partial merges. See the [default triage labels](docs/agents/triage-labels.md) and [domain docs](docs/agents/domain.md).

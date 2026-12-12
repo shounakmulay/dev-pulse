@@ -15,7 +15,8 @@ import kotlinx.collections.immutable.ImmutableList
 
 internal fun LazyListScope.clearFiltersButton(
     filters: ImmutableList<RssPostFilter>,
-    clearFilters: () -> Unit
+    clearFilters: () -> Unit,
+    enabled: Boolean,
 ) {
     item(key = "clear_filter") {
         val hasFilters = remember(filters) {
@@ -27,9 +28,9 @@ internal fun LazyListScope.clearFiltersButton(
             style = DPIconButtonStyle.Tonal,
             size = DPSize.Small,
             icon = DPIcons.Close,
-            enabled = hasFilters,
+            enabled = enabled && hasFilters,
             contentDescription = "",
-            onClick = clearFilters
+            onClick = clearFilters,
         )
     }
 }

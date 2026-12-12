@@ -1,10 +1,8 @@
 package dev.shounakmulay.devpulse.feature.feed.screens.feeddetail.ui
 
-import kotlinx.coroutines.launch
 import androidx.lifecycle.viewModelScope
 import androidx.paging.cachedIn
 import dev.shounakmulay.devpulse.core.common.extensions.onEachSuccess
-import dev.shounakmulay.devpulse.core.common.flow.debounceSearch
 import dev.shounakmulay.devpulse.core.domain.feed.feed.GetFeedDetailUseCase
 import dev.shounakmulay.devpulse.core.domain.feed.feed.SetFeedPinnedUseCase
 import dev.shounakmulay.devpulse.core.domain.feed.posts.SetPostBookmarkedUseCase
@@ -15,6 +13,7 @@ import dev.shounakmulay.devpulse.core.domain.models.post.RssPostSort
 import dev.shounakmulay.devpulse.core.domain.settings.feed.ObserveFeedPostListItemVariantUseCase
 import dev.shounakmulay.devpulse.core.ui.event.EventHandler
 import dev.shounakmulay.devpulse.core.ui.viewmodel.MviViewModel
+import dev.shounakmulay.devpulse.feature.feed.components.articlelist.debouncedArticleSearch
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsMenuItem
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsMenuProcessor
 import dev.shounakmulay.devpulse.feature.feed.components.feedOptions.FeedOptionsState
@@ -24,17 +23,15 @@ import dev.shounakmulay.devpulse.feature.feed.interactor.feed.FeedInteractor
 import dev.shounakmulay.devpulse.feature.feed.interactor.post.PostInteractor
 import dev.shounakmulay.devpulse.feature.feed.model.UIFeed
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import org.koin.core.annotation.KoinViewModel
 import org.orbitmvi.orbit.syntax.Syntax
-
 
 @KoinViewModel
 class FeedDetailViewModel(
@@ -48,10 +45,9 @@ class FeedDetailViewModel(
     private val observeFeedPostListItemVariantUseCase: ObserveFeedPostListItemVariantUseCase,
     private val feedOptionsMenuProcessor: FeedOptionsMenuProcessor,
 ) : MviViewModel<FeedDetailScreenState, FeedDetailScreenEffect>(
-    initialState = FeedDetailScreenState()
+    initialState = FeedDetailScreenState(),
 ),
     EventHandler<FeedDetailScreenEvent> {
-
 
     override fun createStateSerializer() = FeedDetailScreenState.serializer()
 
@@ -65,27 +61,19 @@ class FeedDetailViewModel(
             .launchIn(viewModelScope)
     }
 
-    @OptIn(FlowPreview::class)
-    private val searchFlow = state.map {
-        it.searchQuery
-            .trim()
-            .takeIf { query -> query.length >= 3 }
-    }.distinctUntilChanged()
-        .debounceSearch()
+    internal val articleSearch = state.map { it.searchQuery }
+        .debouncedArticleSearch()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
-    private val filterAndSortFlow =
-        combine(postSortAndFiltersFlow, searchFlow) { (sort, filters), searchQuery ->
+    val posts = postInteractor.getPostsWithFilterAndSort(
+        filerAndSortFlow = combine(postSortAndFiltersFlow, articleSearch) { (sort, filters), search ->
             sort to buildList {
                 add(RssPostFilter.FeedIds(setOf(feedId)))
                 addAll(filters.filterNot { it is RssPostFilter.SearchText })
-                searchQuery?.let { add(RssPostFilter.SearchText(searchQuery)) }
+                search?.let { add(RssPostFilter.SearchText(it)) }
             }
-        }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val posts = postInteractor
-        .getPostsWithFilterAndSort(filerAndSortFlow = filterAndSortFlow)
-        .cachedIn(viewModelScope)
+        },
+    ).cachedIn(viewModelScope)
 
     override fun bindStateSources(stateSubscriptionScope: CoroutineScope) {
         getFeedDetailUseCase(feedId)
@@ -101,8 +89,14 @@ class FeedDetailViewModel(
 
     override fun onEvent(event: FeedDetailScreenEvent) {
         when (event) {
+            is FeedDetailScreenEvent.OpenInBrowser -> intent {
+                postEffect(FeedDetailScreenEffect.OpenInBrowser(postInteractor.getBrowserOpeningTarget(event.url)))
+            }
+
             is FeedDetailScreenEvent.SetPostRead -> setPostRead(event.postId, event.isRead)
+
             FeedDetailScreenEvent.ConfirmDelete -> confirmDelete()
+
             FeedDetailScreenEvent.DismissDelete -> intent {
                 if (state.feedOptions is FeedOptionsState.ConfirmingDelete) {
                     setState { copy(feedOptions = null) }
@@ -110,15 +104,18 @@ class FeedDetailViewModel(
             }
 
             is FeedDetailScreenEvent.OnShowFeedOptions -> showFeedOptions(event.feed)
+
             is FeedDetailScreenEvent.HideFeedOptions -> dismissFeedOptions(event.feedId)
+
             is FeedDetailScreenEvent.OnPostBookmarkChanged -> onPostBookmarkChanged(
                 postId = event.postId,
-                bookmarked = event.bookmarked
+                bookmarked = event.bookmarked,
             )
 
-            FeedDetailScreenEvent.Retry -> Unit
             is FeedDetailScreenEvent.OnFeedOptionSelected -> selectFeedOption(feedId, event.option)
+
             FeedDetailScreenEvent.OnPinToggled -> onPinToggled()
+
             is FeedDetailScreenEvent.OnSearchTextChange -> onSearchTextChange(event.text)
         }
     }
@@ -131,9 +128,8 @@ class FeedDetailViewModel(
 
     private fun onPinToggled() {
         intent {
-            state.feed?.let {
-                setFeedPinnedUseCase(id = feedId, pinned = !(state.uiFeed?.pinned ?: false))
-            }
+            val feed = state.uiFeed ?: return@intent
+            setFeedPinnedUseCase(id = feedId, pinned = !feed.pinned)
         }
     }
 
@@ -143,17 +139,15 @@ class FeedDetailViewModel(
         }
     }
 
-    private suspend fun updateFeed(feed: Result<RssFeedWithUserState>) {
-        feed.onSuccess { rssFeed ->
-            setState {
-                copy(
-                    feed = rssFeed.feed,
-                    uiFeed = feedInteractor.toUIFeed(rssFeed),
-                    isLoading = false
-                )
-            }
-        }.onFailure { error ->
-            setState { copy(isLoading = false) }
+    private fun updateFeed(result: Result<RssFeedWithUserState>) {
+        val feed = result.getOrNull()
+        setState {
+            copy(
+                isLoading = false,
+                feed = feed?.feed,
+                uiFeed = feed?.let(feedInteractor::toUIFeed),
+                feedOptions = feedOptions.takeIf { feed != null },
+            )
         }
     }
 
@@ -190,7 +184,7 @@ class FeedDetailViewModel(
             option = option,
             onShare = { postEffect(FeedDetailScreenEffect.Share(it)) },
             onShowToast = { postEffect(FeedDetailScreenEffect.ShowToast(it)) },
-            onNavigateBack = { postEffect(FeedDetailScreenEffect.NavigateBack) },
+            onFeedDeleted = { postEffect(FeedDetailScreenEffect.FeedDeleted(it)) },
         )
     }
 }
