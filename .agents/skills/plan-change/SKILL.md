@@ -16,6 +16,8 @@ Use before changing behavior. For a small fix, keep the plan in the conversation
 5. Identify schema, serialized-state, background-work and platform compatibility implications. Route to specialist skills below. Ask only for decisions the task and available evidence cannot resolve; continue independent authorized work.
 6. Define acceptance cases before implementation. Include relevant success, invalid input, failure, cancellation, stale/concurrent work, empty data, restoration and offline/reopen cases. Do not mechanically require every category for every change.
 
+For UI transitions, record in the owning ticket what stays visible and mounted, what changes, and which intermediate states are acceptable. For example, switching reader tabs keeps the header and scroll container mounted while the body changes.
+
 ## Ownership references
 
 - [Modules](../../../buildSrc/src/main/kotlin/dev/shounakmulay/devpulse/buildsrc/constants/Modules.kt) and settings.gradle.kts identify actual modules. Presentation depends on domain use cases; current repository interfaces live in data modules. Feature-local interactors map domain streams into UI models. Do not relocate interfaces to fit generic Clean Architecture examples.

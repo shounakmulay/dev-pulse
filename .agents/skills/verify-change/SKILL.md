@@ -29,6 +29,8 @@ Read the acceptance cases and specialist workflow for the affected boundary. Con
 
 ## Validate
 
+When tests are excluded and Gradle formatting checks are allowed, use `./gradlew spotlessKotlinCheck` for Kotlin edits and report it as a formatting check. The pre-push hook runs `qualityQuick`, which includes `:tools:detektrules:test`. Check the task graph before choosing additional Gradle tasks, and report any omitted verification.
+
 The runner needs installed Python 3.7+, Bash, Git, a cached Gradle 9.3.1 distribution, a compatible JDK and cached dependencies. It installs nothing. Android needs SDK 37; iOS compilation needs macOS, Xcode and cached Kotlin/Native dependencies. The catalog's JVM target 11 is bytecode compatibility, not a Gradle runtime pin.
 
 ```bash
@@ -58,6 +60,8 @@ Paths below are relative to the repository root and are checked by scripts/verif
 ## Completion
 
 Review the final diff and existing dirty files. Report exact commands, passed checks, baseline failures, disabled stages and unavailable platforms. Separate proposed, compiled and runtime-verified behavior. A task listing proves task availability only; whitespace checks prove whitespace only. No CI or hook integration is implied by this runner.
+
+For UI transitions, report which acceptance cases were exercised at runtime. If runtime checks were omitted, name the specific interactions that remain unverified.
 
 ## Error-contract review
 
